@@ -28,7 +28,21 @@ namespace api
         { results.emplace_back(std::move(input)); };
     }
 
-    TEST(ExecutionPipe, fullChain)
+    static auto removeFrom(std::vector<Element> &results)
+    {
+        return [&results]()
+        {
+            if (results.empty())
+            {
+                return std::optional<Element>();
+            }
+            auto element = std::move(results.back());
+            results.pop_back();
+            return std::make_optional(element);
+        };
+    }
+
+    TEST(ExecutionPipe, fullSynchronousChain)
     {
         auto &testSupport = ::test::support::get();
         auto const result = ExecutionPipe(testSupport.getContext())
@@ -42,7 +56,7 @@ namespace api
         EXPECT_EQ(result.get()->json, "3");
     }
 
-    TEST(ExecutionPipe, minimalChain)
+    TEST(ExecutionPipe, minimalSynchronousChain)
     {
         auto &testSupport = ::test::support::get();
         auto const result = ExecutionPipe(testSupport.getContext())
@@ -52,5 +66,28 @@ namespace api
 
         EXPECT_TRUE(result.get());
         EXPECT_EQ(result.get()->json, "1");
+    }
+
+    TEST(ExecutionPipe, emptyAsynchronousChain)
+    {
+        auto &testSupport = ::test::support::get();
+        auto pipe = ExecutionPipe(testSupport.getContext())
+                        .withDecoder(testDecoder)
+                        .withInterpreter(testInterpreter);
+        pipe.startExecution();
+        pipe.shutdownExecution();
+    }
+
+    TEST(ExecutionPipe, minimalAsynchronousChain)
+    {
+        auto input = std::vector<Element>();
+        auto result = std::vector<Element>();
+        auto pipe = ExecutionPipe(::test::support::get().getContext())
+                        .withDecoder(testDecoder)
+                        .withInterpreter(testInterpreter)
+                        .withSupplier(removeFrom(input))
+                        .withConsumer(addTo(result));
+        pipe.startExecution();
+        pipe.shutdownExecution();
     }
 }

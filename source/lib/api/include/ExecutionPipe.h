@@ -63,7 +63,7 @@ namespace api
         using DecoderTransformer = std::function<std::optional<BarcodeBytes>(ImageBytes const &image)>;
         using InterpreterTransformer = std::function<std::optional<Content>(BarcodeBytes const &barcode)>;
         using Consumer = std::function<void(Element &&element)>;
-        using Supplier = std::function<Element()>;
+        using Supplier = std::function<std::optional<Element>()>;
 
     public:
         ExecutionPipe(infrastructure::Context &context);
