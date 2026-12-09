@@ -47,8 +47,8 @@ jobs:
 
       - name: Build
         env:
-          CMAKE_POLICY_VERSION_MINIMUM: 3.5
-          CMAKE_BUILD_TYPE: Release
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+          CMAKE_BUILD_TYPE: "Release"
         run: |
           .\venv\Scripts\activate
           cmake -S . -B .\build\Release\ --toolchain .\build\Release\build\generators\conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release

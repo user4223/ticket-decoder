@@ -24,30 +24,9 @@ namespace api
     static auto testInterpreter = [](auto const &input)
     { return std::make_optional(Content{std::string(1, input.bytes.at(0) + '0')}); };
 
-    static auto addTo(std::vector<Element> &results)
-    {
-        return [&results](auto const &input)
-        { results.emplace_back(std::move(input)); };
-    }
-
-    static auto removeFrom(std::vector<Element> &results)
-    {
-        return [&results]()
-        {
-            if (results.empty())
-            {
-                return std::optional<Element>();
-            }
-            auto element = std::move(results.back());
-            results.pop_back();
-            return std::make_optional(element);
-        };
-    }
-
     TEST(ExecutionPipe, fullSynchronousChain)
     {
-        auto &testSupport = ::test::support::get();
-        auto const result = ExecutionPipe(testSupport.getContext())
+        auto const result = ExecutionPipe(::test::support::getContext())
                                 .withPreparator(testPreparator)
                                 .withDetector(testDetector)
                                 .withDecoder(testDecoder)
@@ -60,8 +39,7 @@ namespace api
 
     TEST(ExecutionPipe, minimalSynchronousChain)
     {
-        auto &testSupport = ::test::support::get();
-        auto const result = ExecutionPipe(testSupport.getContext())
+        auto const result = ExecutionPipe(::test::support::getContext())
                                 .withDecoder(testDecoder)
                                 .withInterpreter(testInterpreter)
                                 .execute(Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{0}}, std::string("test")));
@@ -72,35 +50,40 @@ namespace api
 
     TEST(ExecutionPipe, emptyAsynchronousChain)
     {
-        auto &testSupport = ::test::support::get();
-        auto pipe = ExecutionPipe(testSupport.getContext())
-                        .withDecoder(testDecoder)
-                        .withInterpreter(testInterpreter);
-        pipe.startExecution();
-        pipe.shutdownExecution();
+        auto result = ExecutionPipe(::test::support::getContext())
+                          .withDecoder(testDecoder)
+                          .withInterpreter(testInterpreter)
+                          .startExecution()
+                          .shutdownExecution()
+                          .dequeue(std::chrono::milliseconds(5));
+        EXPECT_FALSE(result);
     }
 
     TEST(ExecutionPipe, minimalAsynchronousChain)
     {
-        auto input = std::vector<Element>{Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{0}}, std::string("test"))};
-        auto result = std::vector<Element>();
-        auto pipe = ExecutionPipe(::test::support::get().getContext())
-                        .withDecoder(testDecoder)
-                        .withInterpreter(testInterpreter)
-                        .withSupplier(removeFrom(input))
-                        .withConsumer(addTo(result));
-        pipe.startExecution();
-        for (auto i = 0; result.empty(); i++)
-        {
-            if (i >= 10)
-            {
-                FAIL();
-            }
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
-        }
-        pipe.shutdownExecution();
-        EXPECT_EQ(input.size(), 0);
-        EXPECT_EQ(result.size(), 1);
-        EXPECT_EQ(result[0].get()->json, "1");
+        auto result = ExecutionPipe(::test::support::getContext(), 1)
+                          .withDecoder(testDecoder)
+                          .withInterpreter(testInterpreter)
+                          .startExecution()
+                          .enqueue(Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{0}}, std::string("test")))
+                          .dequeue(std::chrono::milliseconds(500));
+
+        EXPECT_TRUE(result);
+        EXPECT_EQ(result->get()->json, "1");
+    }
+
+    TEST(ExecutionPipe, fullAsynchronousChain)
+    {
+        auto result = ExecutionPipe(::test::support::getContext(), 1)
+                          .withPreparator(testPreparator)
+                          .withDetector(testDetector)
+                          .withDecoder(testDecoder)
+                          .withInterpreter(testInterpreter)
+                          .startExecution()
+                          .enqueue(Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{0}}, std::string("test")))
+                          .dequeue(std::chrono::milliseconds(500));
+
+        EXPECT_TRUE(result);
+        EXPECT_EQ(result->get()->json, "3");
     }
 }

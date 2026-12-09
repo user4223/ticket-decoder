@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <chrono>
 
 namespace api
 {
@@ -58,16 +59,17 @@ namespace api
         struct Internal;
         std::shared_ptr<Internal> internal;
 
+        using Executor = std::function<Element(Element &&e)>;
         using PreparatorTransformer = std::function<std::optional<ImageBytes>(ImageBytes const &image)>;
         using DetectorTransformer = std::function<std::optional<ImageBytes>(ImageBytes const &image)>;
         using DecoderTransformer = std::function<std::optional<BarcodeBytes>(ImageBytes const &image)>;
         using InterpreterTransformer = std::function<std::optional<Content>(BarcodeBytes const &barcode)>;
-        using Consumer = std::function<void(Element &&element)>;
-        using Supplier = std::function<std::optional<Element>()>;
 
     public:
-        ExecutionPipe(infrastructure::Context &context);
-        ~ExecutionPipe();
+        ExecutionPipe(
+            infrastructure::Context &context,
+            std::size_t threadCount = 3,
+            std::chrono::milliseconds dutyCycle = std::chrono::milliseconds(500));
 
         /* Executes the given element synchronously.
          */
@@ -75,15 +77,15 @@ namespace api
 
         /* Starts asynchronous execution reading from supplier and writing to consumer.
          */
-        void startExecution();
+        ExecutionPipe &startExecution();
 
         /* Shuts asynchronous execution down.
          */
-        void shutdownExecution();
+        ExecutionPipe &shutdownExecution();
 
-        ExecutionPipe &withSupplier(Supplier supplier);
+        ExecutionPipe &enqueue(Element &&element);
 
-        ExecutionPipe &withConsumer(Consumer consumer);
+        std::optional<Element> dequeue(std::chrono::milliseconds timeout);
 
         ExecutionPipe &withPreparator(PreparatorTransformer transformer);
 

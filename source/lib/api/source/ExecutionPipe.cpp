@@ -2,87 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../include/ExecutionPipe.h"
+#include "../include/Queue.h"
 
 #include "lib/infrastructure/include/Context.h"
 #include "lib/infrastructure/include/Logging.h"
 
-#include <mutex>
 #include <future>
 #include <atomic>
-#include <condition_variable>
+#include <vector>
+#include <algorithm>
 
-namespace api {
-
-    template <typename T>
-    class Queue
-    {
-        typedef T value_type;
-
-        bool canceled = false;
-        std::queue<value_type> queue;
-        mutable std::mutex mutex;
-        std::condition_variable condition;
-
-        auto lockMe() const { return std::unique_lock<std::mutex>(mutex); }
-
-    public:
-        ~Queue()
-        {
-            {
-                auto lock = lockMe();
-                canceled = true;
-                condition.notify_all();
-            }
-            while (pop())
-            {
-            }
-        }
-
-        void push(value_type &&item)
-        {
-            auto lock = lockMe();
-            if (canceled)
-            {
-                throw std::logic_error("Queue already canceled");
-            }
-
-            queue.emplace(std::move(item));
-            condition.notify_one();
-        }
-
-        std::optional<value_type> pop()
-        {
-            auto lock = lockMe();
-            if (queue.empty())
-            {
-                return std::nullopt;
-            }
-
-            auto task(std::move(queue.front()));
-            queue.pop();
-            return std::make_optional(std::move(task));
-        }
-
-        template <typename DurationType = std::chrono::seconds>
-        std::optional<value_type> popOrWait(DurationType duration = std::chrono::seconds(8736))
-        {
-            auto lock = lockMe();
-            if (queue.empty())
-            {
-                condition.wait_for(lock, duration, [this]
-                                   { return canceled || !queue.empty(); });
-
-                if (queue.empty())
-                {
-                    return std::nullopt;
-                }
-            }
-
-            auto task(std::move(queue.front()));
-            queue.pop();
-            return std::make_optional(std::move(task));
-        }
-    };
+namespace api
+{
 
     Element::Element(BarcodeBytes &&barcodeBytes, std::string annotation)
         : annotation(std::move(annotation)),
@@ -115,77 +46,78 @@ namespace api {
 
     class ExecutionPipe::Internal
     {
-        std::function<Element(Element &&e)> executor;
-        std::atomic_bool terminate = false;
-        Queue<Element> inputQueue;
-        Queue<Element> outputQueue;
-        std::future<void> supplierPoller;
-        std::future<void> processor;
-        std::future<void> consumerPusher;
+        std::atomic_bool terminated = false;
+        std::atomic_bool started = false;
 
     public:
-        Supplier supplier;
-        PreparatorTransformer preparatorTransformer = [](auto const& input) { return std::nullopt; };
-        DetectorTransformer detectorTransformer = [](auto const& input) { return std::nullopt; };
-        DecoderTransformer decoderTransformer = [](auto const& input) { return std::nullopt; };
-        InterpreterTransformer interpreterTransformer = [](auto const& input) { return std::nullopt; };
-        Consumer consumer = [](auto&& input) {};
+        Queue<Element> inputQueue;
+        Queue<Element> outputQueue;
+        std::size_t threadCount;
+        std::chrono::milliseconds dutyCycle;
+        Executor executor;
+        std::vector<std::future<void>> processors;
+        PreparatorTransformer preparatorTransformer = [](auto const &input)
+        { return std::nullopt; };
+        DetectorTransformer detectorTransformer = [](auto const &input)
+        { return std::nullopt; };
+        DecoderTransformer decoderTransformer = [](auto const &input)
+        { return std::nullopt; };
+        InterpreterTransformer interpreterTransformer = [](auto const &input)
+        { return std::nullopt; };
 
-        Internal(std::function<Element(Element &&e)> e) : executor(e) {}
+        Internal(std::size_t tc, std::chrono::milliseconds dc, Executor e)
+            : threadCount(tc),
+              dutyCycle(dc),
+              executor(std::move(e)),
+              processors(threadCount)
+        {
+            if (threadCount == 0 || threadCount > 100)
+            {
+                throw new std::runtime_error("Thread count out of range: " + std::to_string(threadCount));
+            }
+        }
+
+        ~Internal()
+        {
+            if (started)
+            {
+                if (terminated)
+                {
+                    shutdown();
+                }
+                std::for_each(std::begin(processors), std::end(processors), [](auto &processor)
+                              { processor.wait(); });
+            }
+        }
 
         void start()
         {
-            supplierPoller = std::async(std::launch::async, [&terminate = this->terminate, supplier = this->supplier, &inputQueue = this->inputQueue]()
-                                        {
-                                            if (terminate)
-                                            {
-                                                return;
-                                            }
-
-                                            auto element = supplier();
-                                            if (element)
-                                            {
-                                                inputQueue.push(std::move(*element));
-                                            } });
-
-            processor = std::async(std::launch::async, [&terminate = this->terminate, &inputQueue = this->inputQueue, &executor = this->executor, &outputQueue = this->outputQueue]
-                                   {
-                                       if (terminate)
-                                       {
-                                           return;
-                                       }
-
-                                       auto element = inputQueue.popOrWait(std::chrono::seconds(1));
-                                       if (element)
-                                       {
-                                            outputQueue.push(std::move(executor(std::move(*element))));
-                                       } });
-            consumerPusher = std::async(std::launch::async, [&terminate = this->terminate, &outputQueue = this->outputQueue, consumer = this->consumer]
-                                        {
-                                            if (terminate)
-                                            {
-                                                return;
-                                            }
-
-                                            auto element = outputQueue.popOrWait(std::chrono::seconds(1));
-                                            if (element) {
-                                                consumer(std::move(*element));
-                                            } });
+            std::generate(std::begin(processors), std::end(processors), [&]()
+                          { return std::async(std::launch::async, [&terminated = this->terminated,
+                                                                   &inputQueue = this->inputQueue,
+                                                                   &outputQueue = this->outputQueue,
+                                                                   dutyCycle = this->dutyCycle,
+                                                                   executor = this->executor]
+                                              {
+                                       if (terminated) { return; }
+                                       auto element = inputQueue.popOrWait(dutyCycle);
+                                       if (element) { outputQueue.push(executor(std::move(*element))); }; }); });
+            started = true;
         }
 
         void shutdown()
         {
-            terminate = true;
+            terminated = true;
         }
     };
 
-    ExecutionPipe::ExecutionPipe(infrastructure::Context &context)
-        : internal(std::make_shared<Internal>(std::bind(&ExecutionPipe::execute, this, std::placeholders::_1)))
+    ExecutionPipe::ExecutionPipe(
+        infrastructure::Context &context,
+        std::size_t threadCount,
+        std::chrono::milliseconds dutyCycle)
     {
-    }
-
-    ExecutionPipe::~ExecutionPipe()
-    {
+        internal = std::make_shared<Internal>(threadCount, dutyCycle, [this](auto &&element)
+                                              { return execute(std::move(element)); });
     }
 
     Element ExecutionPipe::execute(Element &&e)
@@ -223,26 +155,27 @@ namespace api {
         return std::move(element);
     }
 
-    void ExecutionPipe::startExecution()
+    ExecutionPipe &ExecutionPipe::startExecution()
     {
         internal->start();
+        return *this;
     }
 
-    void ExecutionPipe::shutdownExecution()
+    ExecutionPipe &ExecutionPipe::shutdownExecution()
     {
         internal->shutdown();
-    }
-
-    ExecutionPipe &ExecutionPipe::withSupplier(Supplier supplier)
-    {
-        internal->supplier = std::move(supplier);
         return *this;
     }
 
-    ExecutionPipe &ExecutionPipe::withConsumer(Consumer consumer)
+    ExecutionPipe &ExecutionPipe::enqueue(Element &&element)
     {
-        internal->consumer = std::move(consumer);
+        internal->inputQueue.push(std::move(element));
         return *this;
+    }
+
+    std::optional<Element> ExecutionPipe::dequeue(std::chrono::milliseconds timeout)
+    {
+        return internal->outputQueue.popOrWait(timeout);
     }
 
     ExecutionPipe &ExecutionPipe::withPreparator(PreparatorTransformer transformer)
