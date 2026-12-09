@@ -7,6 +7,8 @@
 
 #include <gtest/gtest.h>
 
+#include <thread>
+
 namespace api
 {
 
@@ -80,7 +82,7 @@ namespace api
 
     TEST(ExecutionPipe, minimalAsynchronousChain)
     {
-        auto input = std::vector<Element>();
+        auto input = std::vector<Element>{Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{0}}, std::string("test"))};
         auto result = std::vector<Element>();
         auto pipe = ExecutionPipe(::test::support::get().getContext())
                         .withDecoder(testDecoder)
@@ -88,6 +90,17 @@ namespace api
                         .withSupplier(removeFrom(input))
                         .withConsumer(addTo(result));
         pipe.startExecution();
+        for (auto i = 0; result.empty(); i++)
+        {
+            if (i >= 10)
+            {
+                FAIL();
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        }
         pipe.shutdownExecution();
+        EXPECT_EQ(input.size(), 0);
+        EXPECT_EQ(result.size(), 1);
+        EXPECT_EQ(result[0].get()->json, "1");
     }
 }

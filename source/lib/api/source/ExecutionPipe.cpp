@@ -23,22 +23,19 @@ namespace api {
         mutable std::mutex mutex;
         std::condition_variable condition;
 
-        auto lockMe() const { return std::lock_guard<std::mutex>(mutex); }
+        auto lockMe() const { return std::unique_lock<std::mutex>(mutex); }
 
     public:
         ~Queue()
         {
-            cancel();
+            {
+                auto lock = lockMe();
+                canceled = true;
+                condition.notify_all();
+            }
             while (pop())
             {
             }
-        }
-
-        void cancel()
-        {
-            auto lock = lockMe();
-            canceled = true;
-            condition.notify_all();
         }
 
         void push(value_type &&item)
@@ -118,9 +115,13 @@ namespace api {
 
     class ExecutionPipe::Internal
     {
+        std::function<Element(Element &&e)> executor;
         std::atomic_bool terminate = false;
-        std::future<void> supplierPoller;
         Queue<Element> inputQueue;
+        Queue<Element> outputQueue;
+        std::future<void> supplierPoller;
+        std::future<void> processor;
+        std::future<void> consumerPusher;
 
     public:
         Supplier supplier;
@@ -130,9 +131,11 @@ namespace api {
         InterpreterTransformer interpreterTransformer = [](auto const& input) { return std::nullopt; };
         Consumer consumer = [](auto&& input) {};
 
+        Internal(std::function<Element(Element &&e)> e) : executor(e) {}
+
         void start()
         {
-            supplierPoller = std::async(std::launch::async, [&terminate = this->terminate, supplier = this->supplier, &queue = this->inputQueue]()
+            supplierPoller = std::async(std::launch::async, [&terminate = this->terminate, supplier = this->supplier, &inputQueue = this->inputQueue]()
                                         {
                                             if (terminate)
                                             {
@@ -142,7 +145,31 @@ namespace api {
                                             auto element = supplier();
                                             if (element)
                                             {
-                                                queue.push(std::move(*element));
+                                                inputQueue.push(std::move(*element));
+                                            } });
+
+            processor = std::async(std::launch::async, [&terminate = this->terminate, &inputQueue = this->inputQueue, &executor = this->executor, &outputQueue = this->outputQueue]
+                                   {
+                                       if (terminate)
+                                       {
+                                           return;
+                                       }
+
+                                       auto element = inputQueue.popOrWait(std::chrono::seconds(1));
+                                       if (element)
+                                       {
+                                            outputQueue.push(std::move(executor(std::move(*element))));
+                                       } });
+            consumerPusher = std::async(std::launch::async, [&terminate = this->terminate, &outputQueue = this->outputQueue, consumer = this->consumer]
+                                        {
+                                            if (terminate)
+                                            {
+                                                return;
+                                            }
+
+                                            auto element = outputQueue.popOrWait(std::chrono::seconds(1));
+                                            if (element) {
+                                                consumer(std::move(*element));
                                             } });
         }
 
@@ -153,7 +180,7 @@ namespace api {
     };
 
     ExecutionPipe::ExecutionPipe(infrastructure::Context &context)
-        : internal(std::make_shared<Internal>())
+        : internal(std::make_shared<Internal>(std::bind(&ExecutionPipe::execute, this, std::placeholders::_1)))
     {
     }
 
