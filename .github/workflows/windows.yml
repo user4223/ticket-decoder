@@ -1,0 +1,69 @@
+name: windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    # types: [opened, reopened, ready_for_review]
+    branches: [main]
+  schedule:
+    - cron: "23 3 2,12,22 * *"
+
+env:
+  CONAN_HOME: "${{ github.workspace }}/conan2"
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: windows-2022
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install tooling
+        run: |
+          python -m venv venv
+
+      - name: Install Conan
+        run: |
+          .\venv\Scripts\activate
+          pip install -r requirements.txt
+          conan profile detect
+
+      - name: Cache/Restore dependencies
+        uses: actions/cache@v5
+        with:
+          path: ${{ env.CONAN_HOME }}
+          key: ${{ runner.arch }}-${{ runner.os }}-conanfile-${{ hashFiles('**/conanfile.py') }}
+
+      - name: Install dependencies
+        run: |
+          .\venv\Scripts\activate
+          conan install . --build missing -of .\build\Release\ -s:a="build_type=Release" -s:a="compiler.cppstd=20"
+
+      - name: Build
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+          CMAKE_BUILD_TYPE: "Release"
+        run: |
+          .\venv\Scripts\activate
+          cmake -S . -B .\build\Release\ --toolchain .\build\Release\build\generators\conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
+          cmake --build .\build\Release\ --config Release
+
+      - name: Unit-Test C++
+        run: |
+          .\venv\Scripts\activate
+          python cert\install-uic-keys.py
+          python cert\install-vdv-certificates.py
+          python images\install-sample-tickets.py
+
+          build\Release\bin\ticket-decoder-test
+
+      - name: Unit-Test Python3
+        run: |
+          .\venv\Scripts\activate
+          python -m unittest discover -s .\source\test\python\

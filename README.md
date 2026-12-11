@@ -2,11 +2,11 @@
 SPDX-FileCopyrightText: (C) 2022 user4223 and (other) contributors to ticket-decoder <https://github.com/user4223/ticket-decoder>
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
-
-[![macos](https://github.com/user4223/ticket-decoder/actions/workflows/macos.yml/badge.svg)](https://github.com/user4223/ticket-decoder/actions/workflows/macos.yml)
 [![pypi](https://github.com/user4223/ticket-decoder/actions/workflows/pypi.yml/badge.svg)](https://github.com/user4223/ticket-decoder/actions/workflows/pypi.yml)
+[![macos](https://github.com/user4223/ticket-decoder/actions/workflows/macos.yml/badge.svg)](https://github.com/user4223/ticket-decoder/actions/workflows/macos.yml)
 [![ubuntu](https://github.com/user4223/ticket-decoder/actions/workflows/ubuntu.yml/badge.svg)](https://github.com/user4223/ticket-decoder/actions/workflows/ubuntu.yml)
 [![ubuntu-clang](https://github.com/user4223/ticket-decoder/actions/workflows/ubuntu-clang.yml/badge.svg)](https://github.com/user4223/ticket-decoder/actions/workflows/ubuntu-clang.yml)
+[![windows](https://github.com/user4223/ticket-decoder/actions/workflows/windows.yml/badge.svg)](https://github.com/user4223/ticket-decoder/actions/workflows/windows.yml)
 
 # Overview
 
