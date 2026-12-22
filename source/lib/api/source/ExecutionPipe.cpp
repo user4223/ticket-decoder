@@ -16,25 +16,22 @@ namespace api
 {
 
     Element::Element(BarcodeBytes &&barcodeBytes, std::string annotation)
-        : annotation(std::move(annotation)),
+        : ident{std::move(annotation), std::nullopt},
           image(std::nullopt),
-          path(std::nullopt),
           decoded(std::move(barcodeBytes))
     {
     }
 
     Element::Element(ImageBytes &&imageBytes, std::string annotation)
-        : annotation(std::move(annotation)),
+        : ident{std::move(annotation), std::nullopt},
           image(std::move(imageBytes)),
-          path(std::nullopt),
           decoded(std::nullopt)
     {
     }
 
     Element::Element(ImageBytes &&imageBytes, std::filesystem::path p)
-        : annotation(p.string()),
+        : ident{p.string(), std::move(p)},
           image(std::move(imageBytes)),
-          path(std::move(p)),
           decoded(std::nullopt)
     {
     }
@@ -55,14 +52,10 @@ namespace api
         std::size_t threadCount;
         std::chrono::milliseconds dutyCycle;
         std::vector<std::thread> processors;
-        PreparatorTransformer preparatorTransformer = [](auto const &input)
-        { return std::nullopt; };
-        DetectorTransformer detectorTransformer = [](auto const &input)
-        { return std::nullopt; };
-        DecoderTransformer decoderTransformer = [](auto const &input)
-        { return std::nullopt; };
-        InterpreterTransformer interpreterTransformer = [](auto const &input)
-        { return std::nullopt; };
+        PreparatorTransformer preparatorTransformer = DISABLED_PREPARATOR;
+        DetectorTransformer detectorTransformer = DISABLED_DETECTOR;
+        DecoderTransformer decoderTransformer = DISABLED_DECODER;
+        InterpreterTransformer interpreterTransformer = DISABLED_INTERPRETER;
 
         Internal(std::size_t tc, std::chrono::milliseconds dc)
             : threadCount(tc == 0 ? std::thread::hardware_concurrency() : tc),
@@ -215,4 +208,24 @@ namespace api
         internal->interpreterTransformer = std::move(transformer);
         return *this;
     }
+
+    const ExecutionPipe::PreparatorTransformer ExecutionPipe::DISABLED_PREPARATOR = [](auto const &input)
+    {
+        return std::nullopt;
+    };
+
+    const ExecutionPipe::DetectorTransformer ExecutionPipe::DISABLED_DETECTOR = [](auto const &input)
+    {
+        return std::nullopt;
+    };
+
+    const ExecutionPipe::DecoderTransformer ExecutionPipe::DISABLED_DECODER = [](auto const &input)
+    {
+        return std::nullopt;
+    };
+
+    const ExecutionPipe::InterpreterTransformer ExecutionPipe::DISABLED_INTERPRETER = [](auto const &input)
+    {
+        return std::nullopt;
+    };
 }

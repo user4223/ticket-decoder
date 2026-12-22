@@ -16,6 +16,12 @@
 
 namespace api
 {
+    struct Ident
+    {
+        std::string annotation;
+        std::optional<std::filesystem::path> path;
+    };
+
     struct ImageBytes
     {
         std::size_t columns;
@@ -36,9 +42,8 @@ namespace api
 
     class Element
     {
-        std::string annotation;
+        Ident ident;
         std::optional<ImageBytes> image;
-        std::optional<std::filesystem::path> path;
         std::optional<BarcodeBytes> decoded;
         std::optional<Content> content;
 
@@ -65,6 +70,11 @@ namespace api
         using InterpreterTransformer = std::function<std::optional<Content>(BarcodeBytes const &barcode)>;
 
     public:
+        static const PreparatorTransformer DISABLED_PREPARATOR;
+        static const DetectorTransformer DISABLED_DETECTOR;
+        static const DecoderTransformer DISABLED_DECODER;
+        static const InterpreterTransformer DISABLED_INTERPRETER;
+
         ExecutionPipe(
             infrastructure::Context &context,
             std::size_t threadCount = 0, // 0 means no of possible cores

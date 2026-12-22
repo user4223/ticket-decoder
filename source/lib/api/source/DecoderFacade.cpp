@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../include/DecoderFacade.h"
+#include "../include/ExecutionPipe.h"
 
 #include "lib/infrastructure/include/Context.h"
 #include "lib/infrastructure/include/Logging.h"
@@ -268,6 +269,7 @@ namespace api
     public:
         infrastructure::Logger logger;
         infrastructure::DebugController &debugController;
+        ExecutionPipe executionPipe;
         input::api::Loader const loader;
         dip::PreProcessor preProcessor;
         std::map<detector::api::DetectorType, std::shared_ptr<detector::api::Detector>> const detectors;
@@ -281,6 +283,7 @@ namespace api
             : options(std::move(o)),
               logger(CREATE_LOGGER(context.getLoggerFactory())),
               debugController(context.getDebugController()),
+              executionPipe(context),
               loader(context, options->getLoadOptions()),
               preProcessor(dip::PreProcessor::create(
                   context,
@@ -302,6 +305,16 @@ namespace api
                   *signatureChecker,
                   *certificateProvider))
         {
+            executionPipe
+                .withPreparator(ExecutionPipe::DISABLED_PREPARATOR)
+                .withDetector(ExecutionPipe::DISABLED_DETECTOR)
+                .withDecoder(ExecutionPipe::DISABLED_DECODER)
+                .withInterpreter([this](auto const &barcode)
+                                 {
+                    auto result = interpreter->interpret(barcode.bytes, "");
+                    return result
+                        ? Content{*result}
+                        : Content{}; });
         }
 
         DecoderFacadeBuilder::Options const &getOptions() const { return *options; }
