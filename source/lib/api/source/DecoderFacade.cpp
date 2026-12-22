@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../include/DecoderFacade.h"
-#include "../include/ExecutionPipe.h"
 
 #include "lib/infrastructure/include/Context.h"
 #include "lib/infrastructure/include/Logging.h"
@@ -24,6 +23,8 @@
 #include "lib/interpreter/api/include/Interpreter.h"
 #include "lib/interpreter/api/include/SignatureVerifier.h"
 #include "lib/interpreter/api/include/CertificateProvider.h"
+
+#include "lib/process/api/include/ExecutionPipe.h"
 
 namespace api
 {
@@ -269,7 +270,7 @@ namespace api
     public:
         infrastructure::Logger logger;
         infrastructure::DebugController &debugController;
-        ExecutionPipe executionPipe;
+        process::api::ExecutionPipe executionPipe;
         input::api::Loader const loader;
         dip::PreProcessor preProcessor;
         std::map<detector::api::DetectorType, std::shared_ptr<detector::api::Detector>> const detectors;
@@ -306,15 +307,15 @@ namespace api
                   *certificateProvider))
         {
             executionPipe
-                .withPreparator(ExecutionPipe::DISABLED_PREPARATOR)
-                .withDetector(ExecutionPipe::DISABLED_DETECTOR)
-                .withDecoder(ExecutionPipe::DISABLED_DECODER)
+                .withPreparator(process::api::ExecutionPipe::DISABLED_PREPARATOR)
+                .withDetector(process::api::ExecutionPipe::DISABLED_DETECTOR)
+                .withDecoder(process::api::ExecutionPipe::DISABLED_DECODER)
                 .withInterpreter([this](auto const &barcode)
                                  {
                     auto result = interpreter->interpret(barcode.bytes, "");
                     return result
-                        ? Content{*result}
-                        : Content{}; });
+                        ? process::api::Content{*result}
+                        : process::api::Content{}; });
         }
 
         DecoderFacadeBuilder::Options const &getOptions() const { return *options; }

@@ -3,62 +3,17 @@
 
 #pragma once
 
-#include <lib/infrastructure/include/ContextFwd.h>
+#include "lib/infrastructure/include/ContextFwd.h"
 
-#include <string>
-#include <vector>
+#include "Element.h"
+
 #include <optional>
-#include <cstdint>
-#include <filesystem>
 #include <functional>
 #include <memory>
 #include <chrono>
 
-namespace api
+namespace process::api
 {
-    struct Ident
-    {
-        std::string annotation;
-        std::optional<std::filesystem::path> path;
-    };
-
-    struct ImageBytes
-    {
-        std::size_t columns;
-        std::size_t lines;
-        std::size_t feed;
-        std::vector<std::uint8_t> bytes;
-    };
-
-    struct BarcodeBytes
-    {
-        std::vector<std::uint8_t> bytes;
-    };
-
-    struct Content
-    {
-        std::string json;
-    };
-
-    class Element
-    {
-        Ident ident;
-        std::optional<ImageBytes> image;
-        std::optional<BarcodeBytes> decoded;
-        std::optional<Content> content;
-
-        friend class ExecutionPipe;
-
-    public:
-        Element(BarcodeBytes &&barcodeBytes, std::string annotation);
-
-        Element(ImageBytes &&imageBytes, std::string annotation);
-
-        Element(ImageBytes &&imageBytes, std::filesystem::path path);
-
-        std::optional<Content> get() const;
-    };
-
     class ExecutionPipe {
 
         struct Internal;

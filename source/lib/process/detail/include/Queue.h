@@ -6,7 +6,7 @@
 #include <condition_variable>
 #include <optional>
 
-namespace api {
+namespace process::detail {
 
     template <typename T>
     class Queue
@@ -31,6 +31,7 @@ namespace api {
         }
 
     public:
+
         ~Queue()
         {
             {

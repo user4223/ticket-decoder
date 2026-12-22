@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../include/ExecutionPipe.h"
-#include "../include/Queue.h"
+
+#include "lib/process/detail/include/Queue.h"
 
 #include "lib/infrastructure/include/Context.h"
 #include "lib/infrastructure/include/Logging.h"
@@ -12,7 +13,7 @@
 #include <algorithm>
 #include <thread>
 
-namespace api
+namespace process::api
 {
 
     Element::Element(BarcodeBytes &&barcodeBytes, std::string annotation)
@@ -47,8 +48,8 @@ namespace api
         std::atomic_bool started = false;
 
     public:
-        Queue<Element> inputQueue;
-        Queue<Element> outputQueue;
+        process::detail::Queue<Element> inputQueue;
+        process::detail::Queue<Element> outputQueue;
         std::size_t threadCount;
         std::chrono::milliseconds dutyCycle;
         std::vector<std::thread> processors;
