@@ -41,14 +41,14 @@ jobs:
           key: ${{ runner.arch }}-${{ runner.os }}-conanfile-${{ hashFiles('**/conanfile.py') }}
 
       - name: Install dependencies
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+          CMAKE_BUILD_TYPE: "Release"
         run: |
           .\venv\Scripts\activate
           conan install . --build missing -of .\build\Release\ -s:a="build_type=Release" -s:a="compiler.cppstd=20"
 
       - name: Build
-        env:
-          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
-          CMAKE_BUILD_TYPE: "Release"
         run: |
           .\venv\Scripts\activate
           cmake -S . -B .\build\Release\ --toolchain .\build\Release\build\generators\conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
