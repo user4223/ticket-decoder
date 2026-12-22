@@ -13,5 +13,6 @@ namespace process::api
     {
         std::string annotation;
         std::optional<std::filesystem::path> path;
+        std::optional<std::uint8_t> position;
     };
 }

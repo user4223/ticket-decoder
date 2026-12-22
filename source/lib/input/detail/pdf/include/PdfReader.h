@@ -27,6 +27,8 @@ namespace input::detail
 
     std::vector<std::string> supportedExtensions() const override;
 
+    std::vector<process::api::Element> readFrom(std::filesystem::path path) const override;
+
     ReadResult read(std::filesystem::path path) const override;
 
     static std::vector<unsigned int> selectedPages(std::vector<unsigned int> const &pageIndexes, unsigned int pageCount);

@@ -9,6 +9,8 @@
 
 #include "lib/infrastructure/include/ContextFwd.h"
 
+#include "lib/process/api/include/Element.h"
+
 #include <filesystem>
 #include <vector>
 #include <memory>
@@ -22,6 +24,9 @@ namespace input::detail
 
         virtual std::vector<std::string> supportedExtensions() const = 0;
 
+        virtual std::vector<process::api::Element> readFrom(std::filesystem::path path) const = 0;
+
+        [[deprecated("Use readFrom() instead returning process::api::Element")]]
         virtual ReadResult read(std::filesystem::path path) const = 0;
 
         static std::vector<std::shared_ptr<Reader>> createAll(infrastructure::Context &context, api::LoadOptions options = {});

@@ -75,6 +75,11 @@ namespace input::detail
         return pages;
     }
 
+    std::vector<process::api::Element> PdfReader::readFrom(std::filesystem::path path) const
+    {
+        return {};
+    }
+
     ReadResult PdfReader::read(std::filesystem::path path) const
     {
         Reader::validate(path, supportedExtensions());
