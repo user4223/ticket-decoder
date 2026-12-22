@@ -75,7 +75,7 @@ namespace input::detail
         return pages;
     }
 
-    std::vector<process::api::Element> PdfReader::readFrom(std::filesystem::path path) const
+    std::vector<process::api::Element> PdfReader::readFile(std::filesystem::path path) const
     {
         return {};
     }

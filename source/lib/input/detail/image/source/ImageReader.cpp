@@ -20,7 +20,7 @@ namespace input::detail
         return {".png", ".jpeg", ".jpg"};
     }
 
-    std::vector<process::api::Element> ImageReader::readFrom(std::filesystem::path path) const
+    std::vector<process::api::Element> ImageReader::readFile(std::filesystem::path path) const
     {
         return {};
     }

@@ -16,32 +16,6 @@
 namespace process::api
 {
 
-    Element::Element(BarcodeBytes &&barcodeBytes, std::string annotation)
-        : ident{std::move(annotation), std::nullopt},
-          image(std::nullopt),
-          decoded(std::move(barcodeBytes))
-    {
-    }
-
-    Element::Element(ImageBytes &&imageBytes, std::string annotation)
-        : ident{std::move(annotation), std::nullopt},
-          image(std::move(imageBytes)),
-          decoded(std::nullopt)
-    {
-    }
-
-    Element::Element(ImageBytes &&imageBytes, std::filesystem::path p)
-        : ident{p.string(), std::move(p)},
-          image(std::move(imageBytes)),
-          decoded(std::nullopt)
-    {
-    }
-
-    std::optional<Content> Element::get() const
-    {
-        return content;
-    }
-
     class ExecutionPipe::Internal
     {
         std::atomic_bool terminated = false;
@@ -133,13 +107,13 @@ namespace process::api
                 auto decoderResult = decoderTransformer(*element.image);
                 if (decoderResult)
                 {
-                    element.decoded.emplace(std::move(*decoderResult));
+                    element.barcode.emplace(std::move(*decoderResult));
                 }
             }
 
-            if (element.decoded)
+            if (element.barcode)
             {
-                auto interpreterResult = interpreterTransformer(*element.decoded);
+                auto interpreterResult = interpreterTransformer(*element.barcode);
                 if (interpreterResult)
                 {
                     element.content.emplace(std::move(*interpreterResult));

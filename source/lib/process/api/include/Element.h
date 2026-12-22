@@ -18,7 +18,7 @@ namespace process::api
     {
         Ident ident;
         std::optional<ImageBytes> image;
-        std::optional<BarcodeBytes> decoded;
+        std::optional<BarcodeBytes> barcode;
         std::optional<Content> content;
 
         friend class ExecutionPipe;
