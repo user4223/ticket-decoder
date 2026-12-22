@@ -33,7 +33,7 @@ namespace api
                                 .withInterpreter(testInterpreter)
                                 .execute(Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{0}}, std::string("test")));
 
-        EXPECT_TRUE(result.get());
+        ASSERT_TRUE(result.get());
         EXPECT_EQ(result.get()->json, "3");
     }
 
@@ -44,7 +44,7 @@ namespace api
                                 .withInterpreter(testInterpreter)
                                 .execute(Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{0}}, std::string("test")));
 
-        EXPECT_TRUE(result.get());
+        ASSERT_TRUE(result.get());
         EXPECT_EQ(result.get()->json, "1");
     }
 
@@ -68,7 +68,7 @@ namespace api
                           .enqueue(Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{0}}, std::string("test")))
                           .dequeue(std::chrono::milliseconds(500));
 
-        EXPECT_TRUE(result);
+        ASSERT_TRUE(result);
         EXPECT_EQ(result->get()->json, "1");
     }
 
@@ -83,7 +83,41 @@ namespace api
                           .enqueue(Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{0}}, std::string("test")))
                           .dequeue(std::chrono::milliseconds(500));
 
-        EXPECT_TRUE(result);
+        ASSERT_TRUE(result);
         EXPECT_EQ(result->get()->json, "3");
+    }
+
+    TEST(ExecutionPipe, hugeAsynchronousChain)
+    {
+        auto pipe = ExecutionPipe(::test::support::getContext())
+                        .withPreparator(testPreparator)
+                        .withDetector(testDetector)
+                        .withDecoder(testDecoder)
+                        .withInterpreter(testInterpreter)
+                        .startExecution();
+
+        for (int i = 0; i < 50; i++)
+        {
+            pipe.enqueue(Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{(std::uint8_t)i}}, std::string("test")));
+        }
+
+        std::vector<Element> results;
+        while (results.size() < 50)
+        {
+            auto element = pipe.dequeue(std::chrono::milliseconds(500));
+            if (element)
+            {
+                results.emplace_back(std::move(*element));
+            }
+        }
+
+        // After asynchronous execution, order is undefined, so we have to sort the results
+        std::sort(std::begin(results), std::end(results), [](auto const &a, auto const &b)
+                  { return a.get()->json.at(0) < b.get()->json.at(0); });
+
+        for (int i = 0; i < 50; i++)
+        {
+            EXPECT_EQ(results[i].get()->json.at(0), (char)i + '3');
+        }
     }
 }

@@ -7,10 +7,10 @@
 #include "lib/infrastructure/include/Context.h"
 #include "lib/infrastructure/include/Logging.h"
 
-#include <future>
 #include <atomic>
 #include <vector>
 #include <algorithm>
+#include <thread>
 
 namespace api
 {
@@ -54,8 +54,7 @@ namespace api
         Queue<Element> outputQueue;
         std::size_t threadCount;
         std::chrono::milliseconds dutyCycle;
-        Executor executor;
-        std::vector<std::future<void>> processors;
+        std::vector<std::thread> processors;
         PreparatorTransformer preparatorTransformer = [](auto const &input)
         { return std::nullopt; };
         DetectorTransformer detectorTransformer = [](auto const &input)
@@ -65,11 +64,10 @@ namespace api
         InterpreterTransformer interpreterTransformer = [](auto const &input)
         { return std::nullopt; };
 
-        Internal(std::size_t tc, std::chrono::milliseconds dc, Executor e)
-            : threadCount(tc),
+        Internal(std::size_t tc, std::chrono::milliseconds dc)
+            : threadCount(tc == 0 ? std::thread::hardware_concurrency() : tc),
               dutyCycle(dc),
-              executor(std::move(e)),
-              processors(threadCount)
+              processors()
         {
             if (threadCount == 0 || threadCount > 100)
             {
@@ -81,33 +79,80 @@ namespace api
         {
             if (started)
             {
-                if (terminated)
+                if (!terminated)
                 {
                     shutdown();
                 }
                 std::for_each(std::begin(processors), std::end(processors), [](auto &processor)
-                              { processor.wait(); });
+                              {
+                                if (processor.joinable())
+                                {
+                                    processor.join();
+                                } });
             }
         }
 
         void start()
         {
-            std::generate(std::begin(processors), std::end(processors), [&]()
-                          { return std::async(std::launch::async, [&terminated = this->terminated,
-                                                                   &inputQueue = this->inputQueue,
-                                                                   &outputQueue = this->outputQueue,
-                                                                   dutyCycle = this->dutyCycle,
-                                                                   executor = this->executor]
-                                              {
-                                       if (terminated) { return; }
-                                       auto element = inputQueue.popOrWait(dutyCycle);
-                                       if (element) { outputQueue.push(executor(std::move(*element))); }; }); });
+            for (int i = 0; i < threadCount; ++i)
+            {
+                processors.emplace_back(std::thread([this]()
+                                                    {
+                                while (!terminated)
+                                {
+                                    auto element = inputQueue.popOrWait(dutyCycle);
+                                    if (terminated)
+                                    {
+                                        return;
+                                    }
+                                    if (element)
+                                    {
+                                        auto result = execute(std::move(*element));
+                                        outputQueue.push(std::move(result));
+                                    }
+                                } }));
+            }
             started = true;
         }
 
         void shutdown()
         {
             terminated = true;
+        }
+
+        Element execute(Element &&e)
+        {
+            auto element = std::move(e);
+
+            if (element.image)
+            {
+                auto preparatorResult = preparatorTransformer(*element.image);
+                if (preparatorResult)
+                {
+                    element.image.emplace(std::move(*preparatorResult));
+                }
+                auto detectorResult = detectorTransformer(*element.image);
+                if (detectorResult)
+                {
+                    element.image.emplace(std::move(*detectorResult));
+                }
+                auto decoderResult = decoderTransformer(*element.image);
+                if (decoderResult)
+                {
+                    element.decoded.emplace(std::move(*decoderResult));
+                }
+            }
+
+            if (element.decoded)
+            {
+                auto interpreterResult = interpreterTransformer(*element.decoded);
+                if (interpreterResult)
+                {
+                    element.content.emplace(std::move(*interpreterResult));
+                }
+            }
+
+            return std::move(element);
         }
     };
 
@@ -116,43 +161,12 @@ namespace api
         std::size_t threadCount,
         std::chrono::milliseconds dutyCycle)
     {
-        internal = std::make_shared<Internal>(threadCount, dutyCycle, [this](auto &&element)
-                                              { return execute(std::move(element)); });
+        internal = std::make_shared<Internal>(threadCount, dutyCycle);
     }
 
-    Element ExecutionPipe::execute(Element &&e)
+    Element ExecutionPipe::execute(Element &&element)
     {
-        auto element = std::move(e);
-
-        if (element.image)
-        {
-            auto preparatorResult = internal->preparatorTransformer(*element.image);
-            if (preparatorResult)
-            {
-                element.image.emplace(std::move(*preparatorResult));
-            }
-            auto detectorResult = internal->detectorTransformer(*element.image);
-            if (detectorResult)
-            {
-                element.image.emplace(std::move(*detectorResult));
-            }
-            auto decoderResult = internal->decoderTransformer(*element.image);
-            if (decoderResult)
-            {
-                element.decoded.emplace(std::move(*decoderResult));
-            }
-        }
-
-        if (element.decoded)
-        {
-            auto interpreterResult = internal->interpreterTransformer(*element.decoded);
-            if (interpreterResult)
-            {
-                element.content.emplace(std::move(*interpreterResult));
-            }
-        }
-
-        return std::move(element);
+        return internal->execute(std::move(element));
     }
 
     ExecutionPipe &ExecutionPipe::startExecution()

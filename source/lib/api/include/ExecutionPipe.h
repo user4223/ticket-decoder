@@ -59,7 +59,6 @@ namespace api
         struct Internal;
         std::shared_ptr<Internal> internal;
 
-        using Executor = std::function<Element(Element &&e)>;
         using PreparatorTransformer = std::function<std::optional<ImageBytes>(ImageBytes const &image)>;
         using DetectorTransformer = std::function<std::optional<ImageBytes>(ImageBytes const &image)>;
         using DecoderTransformer = std::function<std::optional<BarcodeBytes>(ImageBytes const &image)>;
@@ -68,7 +67,7 @@ namespace api
     public:
         ExecutionPipe(
             infrastructure::Context &context,
-            std::size_t threadCount = 3,
+            std::size_t threadCount = 0, // 0 means no of possible cores
             std::chrono::milliseconds dutyCycle = std::chrono::milliseconds(500));
 
         /* Executes the given element synchronously.
