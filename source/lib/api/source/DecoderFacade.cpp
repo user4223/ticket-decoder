@@ -24,6 +24,8 @@
 #include "lib/interpreter/api/include/SignatureVerifier.h"
 #include "lib/interpreter/api/include/CertificateProvider.h"
 
+#include "lib/process/api/include/ExecutionPipe.h"
+
 namespace api
 {
     class DecoderFacadeBuilder::Options
@@ -268,6 +270,7 @@ namespace api
     public:
         infrastructure::Logger logger;
         infrastructure::DebugController &debugController;
+        process::api::ExecutionPipe executionPipe;
         input::api::Loader const loader;
         dip::PreProcessor preProcessor;
         std::map<detector::api::DetectorType, std::shared_ptr<detector::api::Detector>> const detectors;
@@ -281,6 +284,7 @@ namespace api
             : options(std::move(o)),
               logger(CREATE_LOGGER(context.getLoggerFactory())),
               debugController(context.getDebugController()),
+              executionPipe(context),
               loader(context, options->getLoadOptions()),
               preProcessor(dip::PreProcessor::create(
                   context,
@@ -302,6 +306,16 @@ namespace api
                   *signatureChecker,
                   *certificateProvider))
         {
+            executionPipe
+                .withPreparator(process::api::ExecutionPipe::DISABLED_PREPARATOR)
+                .withDetector(process::api::ExecutionPipe::DISABLED_DETECTOR)
+                .withDecoder(process::api::ExecutionPipe::DISABLED_DECODER)
+                .withInterpreter([this](auto const &barcode)
+                                 {
+                    auto result = interpreter->interpret(barcode.bytes, "");
+                    return result
+                        ? process::api::Content{*result}
+                        : process::api::Content{}; });
         }
 
         DecoderFacadeBuilder::Options const &getOptions() const { return *options; }

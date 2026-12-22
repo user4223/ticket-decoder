@@ -16,4 +16,5 @@ IF (WITH_TICKET_ANALYZER)
     add_subdirectory(ui)
 ENDIF()
 
+add_subdirectory(process)
 add_subdirectory(api)

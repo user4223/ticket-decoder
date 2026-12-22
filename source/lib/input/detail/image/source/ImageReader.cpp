@@ -20,6 +20,11 @@ namespace input::detail
         return {".png", ".jpeg", ".jpg"};
     }
 
+    std::vector<process::api::Element> ImageReader::readFile(std::filesystem::path path) const
+    {
+        return {};
+    }
+
     ReadResult ImageReader::read(std::filesystem::path path) const
     {
         Reader::validate(path, supportedExtensions());
