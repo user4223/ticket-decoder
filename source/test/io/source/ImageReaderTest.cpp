@@ -31,7 +31,7 @@ namespace input::detail
     TEST(ImageReader, readGrayJpg)
     {
         auto &testSupport = ::test::support::get();
-        auto reader = ImageReader(testSupport.getContext(), api::LoadOptions{{}, {}, true});
+        auto reader = ImageReader(testSupport.getContext());
         auto const real = reader.read(testSupport.getIOPath() / "minimal.jpg").getImage();
         EXPECT_EQ(x, real.size().width);
         EXPECT_EQ(y, real.size().height);
@@ -61,7 +61,7 @@ namespace input::detail
     TEST(ImageReader, readGrayPng)
     {
         auto &testSupport = ::test::support::get();
-        auto reader = ImageReader(testSupport.getContext(), api::LoadOptions{{}, {}, true});
+        auto reader = ImageReader(testSupport.getContext());
         auto const real = reader.read(testSupport.getIOPath() / "minimal.png").getImage();
         EXPECT_EQ(x, real.size().width);
         EXPECT_EQ(y, real.size().height);
@@ -71,5 +71,26 @@ namespace input::detail
         EXPECT_EQ(255, real.at<std::uint8_t>(y / 2, x / 2));   // white
         EXPECT_EQ(29, real.at<std::uint8_t>(y / 2, x - 100));  // blue
         EXPECT_EQ(149, real.at<std::uint8_t>(y - 100, x / 2)); // green
+    }
+
+    TEST(ImageReader, readFilePng)
+    {
+        auto reader = ImageReader(::test::support::getContext());
+        auto const path = ::test::support::get().getIOPath() / "minimal.png";
+        auto const elements = reader.readFile(path);
+        ASSERT_EQ(1, elements.size());
+
+        EXPECT_EQ(path.string(), elements[0].getIdent().annotation);
+        EXPECT_EQ(path, elements[0].getIdent().path);
+        EXPECT_EQ(0, elements[0].getIdent().position.value());
+
+        auto const &image = elements[0].getImage();
+        EXPECT_EQ(x, image.columns);
+        EXPECT_EQ(y, image.lines);
+        EXPECT_EQ(0, image.value(x / 2, 100));       // black
+        EXPECT_EQ(76, image.value(100, y / 2));      // red
+        EXPECT_EQ(255, image.value(x / 2, y / 2));   // white
+        EXPECT_EQ(29, image.value(x - 100, y / 2));  // blue
+        EXPECT_EQ(149, image.value(x / 2, y - 100)); // green
     }
 }

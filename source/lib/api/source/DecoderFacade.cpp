@@ -314,8 +314,8 @@ namespace api
                                  {
                     auto result = interpreter->interpret(barcode.bytes, "");
                     return result
-                        ? process::api::Content{*result}
-                        : process::api::Content{}; });
+                        ? std::make_optional(process::api::Content(std::move(*result)))
+                        : std::nullopt; });
         }
 
         DecoderFacadeBuilder::Options const &getOptions() const { return *options; }

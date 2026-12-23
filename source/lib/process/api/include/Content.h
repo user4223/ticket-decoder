@@ -7,8 +7,16 @@
 
 namespace process::api
 {
-    struct Content
+    class Content
     {
         std::string json;
+
+    public:
+        Content(std::string j) : json(std::move(j)) {}
+
+        constexpr std::string toString() const
+        {
+            return json;
+        }
     };
 }

@@ -131,5 +131,26 @@ namespace input::detail
         EXPECT_EQ(std::vector<unsigned int>({1, 3}), PdfReader::selectedPages({1, 3, 5}, 5));
         EXPECT_EQ(std::vector<unsigned int>({0, 1, 2, 3, 4}), PdfReader::selectedPages({0, 1, 2, 3, 4}, 5));
     }
+
+    TEST(PdfReader, readFilePdf)
+    {
+        auto reader = PdfReader(::test::support::getContext());
+        auto const path = ::test::support::get().getIOPath() / "minimal.pdf";
+        auto const elements = reader.readFile(path);
+        ASSERT_EQ(1, elements.size());
+
+        EXPECT_EQ(path.string(), elements[0].getIdent().annotation);
+        EXPECT_EQ(path, elements[0].getIdent().path);
+        EXPECT_EQ(0, elements[0].getIdent().position.value());
+
+        auto const &image = elements[0].getImage();
+        EXPECT_EQ(x, image.columns);
+        EXPECT_EQ(y, image.lines);
+        EXPECT_EQ(0, image.value(x / 2, 100));       // black
+        EXPECT_EQ(77, image.value(100, y / 2));      // red
+        EXPECT_EQ(255, image.value(x / 2, y / 2));   // white
+        EXPECT_EQ(28, image.value(x - 100, y / 2));  // blue
+        EXPECT_EQ(150, image.value(x / 2, y - 100)); // green
+    }
 }
 #endif

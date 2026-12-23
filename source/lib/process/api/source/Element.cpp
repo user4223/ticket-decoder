@@ -3,6 +3,8 @@
 
 #include "../include/Element.h"
 
+#include <utility>
+
 namespace process::api
 {
 
@@ -20,15 +22,17 @@ namespace process::api
     {
     }
 
-    Element::Element(ImageBytes &&imageBytes, std::filesystem::path p)
-        : ident{p.string(), std::move(p)},
+    Element::Element(ImageBytes &&imageBytes, std::filesystem::path p, std::uint8_t index)
+        : ident{p.string(), std::move(p), index},
           image(std::move(imageBytes)),
           barcode(std::nullopt)
     {
     }
 
-    std::optional<Content> Element::get() const
+    std::tuple<Ident, std::optional<Content>> Element::consume()
     {
-        return content;
+        auto result = std::optional<Content>(std::nullopt);
+        std::swap(content, result);
+        return std::make_tuple(std::move(ident), std::move(result));
     }
 }

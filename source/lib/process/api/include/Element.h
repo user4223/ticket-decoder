@@ -11,6 +11,7 @@
 #include <string>
 #include <filesystem>
 #include <optional>
+#include <tuple>
 
 namespace process::api
 {
@@ -25,11 +26,49 @@ namespace process::api
 
     public:
         Element(BarcodeBytes &&barcodeBytes, std::string annotation);
-
         Element(ImageBytes &&imageBytes, std::string annotation);
+        Element(ImageBytes &&imageBytes, std::filesystem::path path, std::uint8_t index = 0);
 
-        Element(ImageBytes &&imageBytes, std::filesystem::path path);
+        Element(Element const &) = delete;
+        Element(Element &&) = default;
+        Element &operator=(Element const &) = delete;
+        Element &operator=(Element &&) = default;
 
-        std::optional<Content> get() const;
+        constexpr Ident const &getIdent() const
+        {
+            return ident;
+        }
+
+        constexpr bool hasImage() const
+        {
+            return image.has_value();
+        }
+
+        constexpr ImageBytes const &getImage() const
+        {
+            return image.value();
+        }
+
+        constexpr bool hasBarcode() const
+        {
+            return barcode.has_value();
+        }
+
+        constexpr BarcodeBytes const &getBarcode() const
+        {
+            return barcode.value();
+        }
+
+        constexpr bool hasContent() const
+        {
+            return content.has_value();
+        }
+
+        constexpr Content const &getContent() const
+        {
+            return content.value();
+        }
+
+        std::tuple<Ident, std::optional<Content>> consume();
     };
 }

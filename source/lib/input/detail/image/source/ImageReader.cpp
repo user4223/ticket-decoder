@@ -22,7 +22,24 @@ namespace input::detail
 
     std::vector<process::api::Element> ImageReader::readFile(std::filesystem::path path) const
     {
-        return {};
+        Reader::validate(path, supportedExtensions());
+        LOG_DEBUG(logger) << "Reading input: " << path;
+        auto image = cv::imread(path.string(), cv::ImreadModes::IMREAD_GRAYSCALE);
+        if (image.empty())
+        {
+            return {};
+        }
+
+        auto destination = std::vector<std::uint8_t>(image.step * image.rows);
+        image.copyTo(cv::Mat(image.rows, image.cols, CV_8UC1, destination.data(), image.step));
+        auto result = std::vector<process::api::Element>();
+        result.emplace_back(process::api::Element(process::api::ImageBytes{
+                                                      (std::size_t)image.cols,
+                                                      (std::size_t)image.rows,
+                                                      image.step,
+                                                      std::move(destination)},
+                                                  path));
+        return result;
     }
 
     ReadResult ImageReader::read(std::filesystem::path path) const

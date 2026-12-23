@@ -8,8 +8,6 @@
 #include "lib/infrastructure/include/ContextFwd.h"
 #include "lib/infrastructure/include/Logger.h"
 
-#include <opencv2/core.hpp>
-
 #include <filesystem>
 
 namespace input::detail
@@ -20,7 +18,7 @@ namespace input::detail
         api::LoadOptions options;
 
     public:
-        ImageReader(infrastructure::Context &context, api::LoadOptions options);
+        ImageReader(infrastructure::Context &context, api::LoadOptions options = api::LoadOptions::DEFAULT);
 
         std::vector<std::string> supportedExtensions() const override;
 

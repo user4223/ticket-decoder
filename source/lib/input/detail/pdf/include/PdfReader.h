@@ -8,8 +8,6 @@
 #include "lib/infrastructure/include/ContextFwd.h"
 #include "lib/infrastructure/include/Logger.h"
 
-#include <opencv2/core.hpp>
-
 #include <filesystem>
 
 namespace input::detail
@@ -23,7 +21,7 @@ namespace input::detail
     std::shared_ptr<Internal> internal; // shared to make forward decl type possible
 
   public:
-    PdfReader(infrastructure::Context &context, api::LoadOptions options);
+    PdfReader(infrastructure::Context &context, api::LoadOptions options = api::LoadOptions::DEFAULT);
 
     std::vector<std::string> supportedExtensions() const override;
 

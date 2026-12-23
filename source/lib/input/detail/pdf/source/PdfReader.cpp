@@ -77,7 +77,55 @@ namespace input::detail
 
     std::vector<process::api::Element> PdfReader::readFile(std::filesystem::path path) const
     {
-        return {};
+        Reader::validate(path, supportedExtensions());
+        LOG_DEBUG(logger) << "Reading input: " << path;
+
+        auto const document = std::unique_ptr<poppler::document const>(poppler::document::load_from_file(path.string()));
+        if (!document)
+        {
+            throw std::runtime_error("Failed to load PDF document: " + path.string());
+        }
+        auto const pages = selectedPages(internal->options.pageIndexes, document->pages());
+        return std::accumulate(std::cbegin(pages), std::cend(pages), std::vector<process::api::Element>{},
+                               [internal = this->internal, &document, &path](auto &&result, auto index)
+                               {
+            if (index >= document->pages())
+            {
+                return std::move(result);
+            }
+            auto const page = std::unique_ptr<poppler::page const>(document->create_page(index));
+            if (!page)
+            {
+                throw std::runtime_error("Failed to load PDF page " + std::to_string(index) + " from: " + path.string());
+            }
+            auto const dpi = internal->options.dpi;
+            auto image = internal->renderer.render_page(page.get(), dpi, dpi);
+            auto destinationBuffer = std::vector<std::uint8_t>(image.bytes_per_row() * image.height());
+            auto destinationImage = cv::Mat(image.height(), image.width(), CV_8UC1, destinationBuffer.data());
+            auto const format = image.format();
+            if (format == poppler::image::format_rgb24)
+            {
+                cv::cvtColor(cv::Mat(image.height(), image.width(), CV_8UC3, image.data(), image.bytes_per_row()), destinationImage, cv::COLOR_RGB2GRAY);
+            }
+            else if (format == poppler::image::format_argb32)
+            {
+                cv::cvtColor(cv::Mat(image.height(), image.width(), CV_8UC4, image.data(), image.bytes_per_row()), destinationImage, cv::COLOR_RGBA2GRAY);
+            }
+            else if (format == poppler::image::format_gray8 || format == poppler::image::format_mono)
+            {
+                cv::Mat(image.height(), image.width(), CV_8UC1, image.data(), image.bytes_per_row()).copyTo(destinationImage);
+            }
+            else
+            {
+                throw std::runtime_error("Unsupported pdf render result format detected: " + std::to_string(image.format()));
+            }
+            result.emplace_back(process::api::Element(process::api::ImageBytes{
+                                                      (std::size_t)destinationImage.cols,
+                                                      (std::size_t)destinationImage.rows,
+                                                      destinationImage.step,
+                                                      std::move(destinationBuffer)},
+                                                  path, index));
+            return std::move(result); });
     }
 
     ReadResult PdfReader::read(std::filesystem::path path) const

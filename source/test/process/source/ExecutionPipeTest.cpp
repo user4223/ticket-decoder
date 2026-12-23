@@ -22,7 +22,7 @@ namespace process::api
     { return std::make_optional(BarcodeBytes{std::vector<std::uint8_t>{static_cast<std::uint8_t>(input.bytes.at(0) + 1u)}}); };
 
     static auto testInterpreter = [](auto const &input)
-    { return std::make_optional(Content{std::string(1, input.bytes.at(0) + '0')}); };
+    { return std::make_optional(Content(std::string(1, input.bytes.at(0) + '0'))); };
 
     TEST(ExecutionPipe, fullSynchronousChain)
     {
@@ -33,8 +33,8 @@ namespace process::api
                                 .withInterpreter(testInterpreter)
                                 .execute(Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{0}}, std::string("test")));
 
-        ASSERT_TRUE(result.get());
-        EXPECT_EQ(result.get()->json, "3");
+        ASSERT_TRUE(result.hasContent());
+        EXPECT_EQ(result.getContent().toString(), "3");
     }
 
     TEST(ExecutionPipe, minimalSynchronousChain)
@@ -44,8 +44,8 @@ namespace process::api
                                 .withInterpreter(testInterpreter)
                                 .execute(Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{0}}, std::string("test")));
 
-        ASSERT_TRUE(result.get());
-        EXPECT_EQ(result.get()->json, "1");
+        ASSERT_TRUE(result.hasContent());
+        EXPECT_EQ(result.getContent().toString(), "1");
     }
 
     TEST(ExecutionPipe, emptyAsynchronousChain)
@@ -69,7 +69,7 @@ namespace process::api
                           .dequeue(std::chrono::milliseconds(500));
 
         ASSERT_TRUE(result);
-        EXPECT_EQ(result->get()->json, "1");
+        EXPECT_EQ(result->getContent().toString(), "1");
     }
 
     TEST(ExecutionPipe, fullAsynchronousChain)
@@ -84,7 +84,7 @@ namespace process::api
                           .dequeue(std::chrono::milliseconds(500));
 
         ASSERT_TRUE(result);
-        EXPECT_EQ(result->get()->json, "3");
+        EXPECT_EQ(result->getContent().toString(), "3");
     }
 
     TEST(ExecutionPipe, hugeAsynchronousChain)
@@ -113,11 +113,11 @@ namespace process::api
 
         // After asynchronous execution, order is undefined, so we have to sort the results
         std::sort(std::begin(results), std::end(results), [](auto const &a, auto const &b)
-                  { return a.get()->json.at(0) < b.get()->json.at(0); });
+                  { return a.getContent().toString().at(0) < b.getContent().toString().at(0); });
 
         for (int i = 0; i < 50; i++)
         {
-            EXPECT_EQ(results[i].get()->json.at(0), (char)i + '3');
+            EXPECT_EQ(results[i].getContent().toString().at(0), (char)i + '3');
         }
     }
 }

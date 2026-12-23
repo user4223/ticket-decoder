@@ -14,5 +14,10 @@ namespace process::api
         std::size_t lines;
         std::size_t feed;
         std::vector<std::uint8_t> bytes;
+
+        constexpr std::uint8_t value(std::size_t x, std::size_t y) const
+        {
+            return bytes.at(y * feed + x);
+        }
     };
 }
