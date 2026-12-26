@@ -82,7 +82,7 @@ namespace input::detail
 
         EXPECT_EQ(path.string(), elements[0].getIdent().annotation);
         EXPECT_EQ(path, elements[0].getIdent().path);
-        EXPECT_EQ(0, elements[0].getIdent().position.value());
+        EXPECT_FALSE(elements[0].getIdent().position);
 
         auto const &image = elements[0].getImage();
         EXPECT_EQ(x, image.columns);

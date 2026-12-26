@@ -23,7 +23,7 @@ namespace process::api
     }
 
     Element::Element(ImageBytes &&imageBytes, std::filesystem::path p, std::uint8_t index)
-        : ident{p.string(), std::move(p), index},
+        : ident{p.string(), std::move(p), index == 0 ? std::nullopt : std::make_optional(index)},
           image(std::move(imageBytes)),
           barcode(std::nullopt)
     {

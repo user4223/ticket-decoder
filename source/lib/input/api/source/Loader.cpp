@@ -19,17 +19,31 @@ namespace input::api
     std::vector<InputElement> createInputElement(detail::Reader const &reader, std::filesystem::path path)
     {
         auto elements = std::vector<InputElement>{};
-        auto result = reader.read(path);
-        if (!result.isMultiPart())
+        auto results = reader.readFile(path);
+        if (results.size() == 1)
         {
-            elements.emplace_back(InputElement::fromFile(path, std::move(result.consumeImage())));
-            return elements;
+            auto const &result = results.at(0);
+            if (result.hasImage())
+            {
+                auto const &image = result.getImage();
+                auto mat = cv::Mat((int)image.lines, (int)image.columns, CV_8UC1, (void *)image.bytes.data(), image.feed);
+                elements.emplace_back(InputElement::fromFile(path, std::move(mat.clone())));
+                return elements;
+            }
+            else
+            {
+                return {};
+            }
         }
-
-        auto images = result.consumeImages();
-        auto index = 0;
-        std::for_each(std::begin(images), std::end(images), [&path, &elements, &index](auto &&image)
-                      { elements.emplace_back(InputElement::fromFile(path, index++, std::move(image))); });
+        std::for_each(std::begin(results), std::end(results), [&path, &elements](auto &&result)
+                      {
+                        if (result.hasImage())
+                        {
+                            auto const& ident = result.getIdent();
+                            auto const& image = result.getImage();
+                            auto mat = cv::Mat((int)image.lines, (int)image.columns, CV_8UC1, (void*)image.bytes.data(), image.feed);
+                            elements.emplace_back(InputElement::fromFile(path, ident.position.value_or(0), std::move(mat.clone())));
+                        } });
         return elements;
     }
 
