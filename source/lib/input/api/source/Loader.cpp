@@ -59,7 +59,7 @@ namespace input::api
         return map;
     }
 
-    size_t loadFile(Loader::ReaderMap const &readers, std::filesystem::path path, std::function<bool(InputElement &&)> consumer)
+    std::size_t loadFile(Loader::ReaderMap const &readers, std::filesystem::path path, std::function<bool(InputElement &&)> consumer)
     {
         if (!std::filesystem::is_regular_file(path))
         {
@@ -85,7 +85,7 @@ namespace input::api
         return count;
     }
 
-    size_t loadDirectory(Loader::ReaderMap const &readers, std::filesystem::path path, std::function<bool(InputElement &&)> consumer)
+    std::size_t loadDirectory(Loader::ReaderMap const &readers, std::filesystem::path path, std::function<bool(InputElement &&)> consumer)
     {
         if (!std::filesystem::is_directory(path))
         {
@@ -131,7 +131,7 @@ namespace input::api
         return LoadResult(std::move(result));
     }
 
-    size_t Loader::load(std::filesystem::path path, std::function<bool(InputElement &&)> handler) const
+    std::size_t Loader::load(std::filesystem::path path, std::function<bool(InputElement &&)> handler) const
     {
         if (!std::filesystem::exists(path))
         {
@@ -178,7 +178,7 @@ namespace input::api
         }
     }
 
-    std::future<size_t> Loader::loadAsync(std::filesystem::path path, std::function<bool(InputElement &&)> handler) const
+    std::future<std::size_t> Loader::loadAsync(std::filesystem::path path, std::function<bool(InputElement &&)> handler) const
     {
         if (std::filesystem::is_regular_file(path))
         {
@@ -196,35 +196,5 @@ namespace input::api
                                 LOG_INFO(logger) << "Loaded " << count << " image(s) from directory asynchronously: " << path;
                                 return count; });
         }
-    }
-
-    /* Deprecated: Use Loader.load() instead of low-level scan and direct image read access
-     */
-    std::vector<std::filesystem::path> scan(std::filesystem::path directory, std::vector<std::string> extensions)
-    {
-        if (!std::filesystem::exists(directory) || !std::filesystem::is_directory(directory))
-        {
-            if (std::filesystem::is_regular_file(directory))
-            {
-                return {directory};
-            }
-            return {};
-        }
-
-        auto result = std::vector<std::filesystem::path>{};
-        auto joinedExtensions = std::stringstream();
-        std::copy(extensions.begin(), extensions.end(), std::ostream_iterator<std::string>(joinedExtensions, "|"));
-        auto const extensionRegex = std::regex("[.](" + joinedExtensions.str() + ")", std::regex_constants::icase);
-        auto const hiddenRegex = std::regex("[.].*", std::regex_constants::icase);
-        for (auto const &entry : std::filesystem::recursive_directory_iterator(directory))
-        {
-            auto const extension = entry.path().extension().string();
-            auto const basename = entry.path().filename().string();
-            if (std::regex_match(extension, extensionRegex) && !std::regex_match(basename, hiddenRegex))
-            {
-                result.push_back(entry.path());
-            }
-        }
-        return result;
     }
 }

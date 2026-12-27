@@ -24,7 +24,7 @@ namespace input::detail
 
         virtual std::vector<process::api::Element> readFile(std::filesystem::path path) const = 0;
 
-        static std::vector<std::shared_ptr<Reader>> createAll(infrastructure::Context &context, api::LoadOptions options = {});
+        static std::vector<std::shared_ptr<Reader>> createAll(infrastructure::Context &context, api::LoadOptions options = api::LoadOptions::DEFAULT);
 
         static void validate(std::filesystem::path path, std::vector<std::string> allowedLowerCaseExtensions);
     };
