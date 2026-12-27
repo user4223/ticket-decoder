@@ -18,73 +18,17 @@ namespace input::detail
     static auto const x = 2480; // 300 dpi -> change when you change dpi values
     static auto const y = 3508;
 
-    TEST(PdfReader, readColoredPdf)
+    TEST(PdfReader, readFileInvalidThrows)
     {
-        auto &testSupport = ::test::support::get();
-        auto reader = PdfReader(testSupport.getContext(), api::LoadOptions{300, {}, false});
-        auto const real = reader.read(testSupport.getIOPath() / "minimal.pdf").getImage();
-
-        EXPECT_EQ(x, real.size().width);
-        EXPECT_EQ(y, real.size().height);
-        EXPECT_EQ(4, real.channels());
-        EXPECT_EQ(cv::Vec4b(0, 0, 0, 255), real.at<cv::Vec4b>(100, x / 2));         // black
-        EXPECT_EQ(cv::Vec4b(0, 0, 255, 255), real.at<cv::Vec4b>(y / 2, 100));       // red
-        EXPECT_EQ(cv::Vec4b(255, 255, 255, 255), real.at<cv::Vec4b>(y / 2, x / 2)); // white
-        EXPECT_EQ(cv::Vec4b(255, 0, 0, 255), real.at<cv::Vec4b>(y / 2, x - 100));   // blue
-        EXPECT_EQ(cv::Vec4b(0, 255, 0, 255), real.at<cv::Vec4b>(y - 100, x / 2));   // green
-    }
-
-    TEST(PdfReader, readGrayPdf)
-    {
-        auto &testSupport = ::test::support::get();
-        auto reader = PdfReader(testSupport.getContext(), {});
-        auto const real = reader.read(testSupport.getIOPath() / "minimal.pdf").getImage();
-
-        EXPECT_EQ(x, real.size().width);
-        EXPECT_EQ(y, real.size().height);
-        EXPECT_EQ(1, real.channels());
-        EXPECT_EQ(0, real.at<std::uint8_t>(100, x / 2));       // black
-        EXPECT_EQ(77, real.at<std::uint8_t>(y / 2, 100));      // red
-        EXPECT_EQ(255, real.at<std::uint8_t>(y / 2, x / 2));   // white
-        EXPECT_EQ(28, real.at<std::uint8_t>(y / 2, x - 100));  // blue
-        EXPECT_EQ(150, real.at<std::uint8_t>(y - 100, x / 2)); // green
-    }
-
-    TEST(PdfReader, readMultiPagePdf)
-    {
-        auto &testSupport = ::test::support::get();
-        auto reader = PdfReader(testSupport.getContext(), {300, {}, false});
-        auto result = reader.read(testSupport.getIOPath() / "two-page.pdf");
-        EXPECT_TRUE(result.isMultiPart());
-        EXPECT_EQ(2, result.getImages().size());
-
-        auto const first = result.getImages()[0];
-        EXPECT_EQ(cv::Vec4b(0, 0, 0, 255), first.at<cv::Vec4b>(100, x / 2));         // black
-        EXPECT_EQ(cv::Vec4b(0, 0, 255, 255), first.at<cv::Vec4b>(y / 2, 100));       // red
-        EXPECT_EQ(cv::Vec4b(255, 255, 255, 255), first.at<cv::Vec4b>(y / 2, x / 2)); // white
-        EXPECT_EQ(cv::Vec4b(255, 0, 0, 255), first.at<cv::Vec4b>(y / 2, x - 100));   // blue
-        EXPECT_EQ(cv::Vec4b(0, 255, 0, 255), first.at<cv::Vec4b>(y - 100, x / 2));   // green
-
-        auto const second = result.getImages()[1];
-        EXPECT_EQ(cv::Vec4b(0, 255, 0, 255), second.at<cv::Vec4b>(100, x / 2));       // green
-        EXPECT_EQ(cv::Vec4b(0, 0, 255, 255), second.at<cv::Vec4b>(y / 2, 100));       // red
-        EXPECT_EQ(cv::Vec4b(255, 255, 255, 255), second.at<cv::Vec4b>(y / 2, x / 2)); // white
-        EXPECT_EQ(cv::Vec4b(255, 0, 0, 255), second.at<cv::Vec4b>(y / 2, x - 100));   // blue
-        EXPECT_EQ(cv::Vec4b(0, 0, 0, 255), second.at<cv::Vec4b>(y - 100, x / 2));     // black
-    }
-
-    TEST(PdfReader, readInvalidPdfThrows)
-    {
-        auto &testSupport = ::test::support::get();
         auto const tempPath = ::test::support::TempPath(false);
         auto const pdfPath = tempPath.get() / "invalid.pdf";
         {
             auto output = std::ofstream(pdfPath, std::ios::binary);
             output << "not a PDF";
         }
-        auto reader = PdfReader(testSupport.getContext(), {});
+        auto reader = PdfReader(::test::support::getContext(), {});
 
-        EXPECT_THROW(reader.read(pdfPath), std::runtime_error);
+        EXPECT_THROW(reader.readFile(pdfPath), std::runtime_error);
     }
 
     TEST(PdfReader, singlePageNoSelection)
@@ -143,7 +87,7 @@ namespace input::detail
         EXPECT_EQ(path, elements[0].getIdent().path);
         EXPECT_FALSE(elements[0].getIdent().position);
 
-        auto const &image = elements[0].getImage();
+        auto const &image = elements.at(0).getImage();
         EXPECT_EQ(x, image.columns);
         EXPECT_EQ(y, image.lines);
         EXPECT_EQ(0, image.value(x / 2, 100));       // black
@@ -151,6 +95,28 @@ namespace input::detail
         EXPECT_EQ(255, image.value(x / 2, y / 2));   // white
         EXPECT_EQ(28, image.value(x - 100, y / 2));  // blue
         EXPECT_EQ(150, image.value(x / 2, y - 100)); // green
+    }
+
+    TEST(PdfReader, readFileMultiPagePdf)
+    {
+        auto reader = PdfReader(::test::support::getContext());
+        auto const path = ::test::support::get().getIOPath() / "two-page.pdf";
+        auto const elements = reader.readFile(path);
+        ASSERT_EQ(2, elements.size());
+
+        auto const &first = elements.at(0).getImage();
+        EXPECT_EQ(0, first.value(x / 2, 100));       // black
+        EXPECT_EQ(77, first.value(100, y / 2));      // red
+        EXPECT_EQ(255, first.value(x / 2, y / 2));   // white
+        EXPECT_EQ(28, first.value(x - 100, y / 2));  // blue
+        EXPECT_EQ(150, first.value(x / 2, y - 100)); // green
+
+        auto const &second = elements.at(1).getImage();
+        EXPECT_EQ(150, second.value(x / 2, 100));    // green
+        EXPECT_EQ(77, second.value(100, y / 2));     // red
+        EXPECT_EQ(255, second.value(x / 2, y / 2));  // white
+        EXPECT_EQ(28, second.value(x - 100, y / 2)); // blue
+        EXPECT_EQ(0, second.value(x / 2, y - 100));  // black
     }
 }
 #endif

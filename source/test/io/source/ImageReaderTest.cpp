@@ -4,7 +4,10 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 
+#include <fstream>
+
 #include "test/support/include/TestSupport.h"
+#include "test/support/include/TempPath.h"
 
 #include "lib/input/detail/image/include/ImageReader.h"
 
@@ -13,64 +16,38 @@ namespace input::detail
     static auto const x = 1050;
     static auto const y = 1485;
 
-    TEST(ImageReader, readColoredJpg)
+    TEST(ImageReader, readFileInvalidThrows)
     {
-        auto &testSupport = ::test::support::get();
-        auto reader = ImageReader(testSupport.getContext(), api::LoadOptions{{}, {}, false});
-        auto const real = reader.read(testSupport.getIOPath() / "minimal.jpg").getImage();
-        EXPECT_EQ(x, real.size().width);
-        EXPECT_EQ(y, real.size().height);
-        EXPECT_EQ(3, real.channels());
-        EXPECT_EQ(cv::Vec3b(0, 0, 0), real.at<cv::Vec3b>(100, x / 2));         // black
-        EXPECT_EQ(cv::Vec3b(0, 0, 254), real.at<cv::Vec3b>(y / 2, 100));       // red
-        EXPECT_EQ(cv::Vec3b(255, 255, 255), real.at<cv::Vec3b>(y / 2, x / 2)); // white
-        EXPECT_EQ(cv::Vec3b(254, 0, 0), real.at<cv::Vec3b>(y / 2, x - 100));   // blue
-        EXPECT_EQ(cv::Vec3b(1, 255, 0), real.at<cv::Vec3b>(y - 100, x / 2));   // green
+        auto const tempPath = ::test::support::TempPath(false);
+        auto const pdfPath = tempPath.get() / "invalid.png";
+        {
+            auto output = std::ofstream(pdfPath, std::ios::binary);
+            output << "not a PNG";
+        }
+        auto reader = ImageReader(::test::support::getContext(), {});
+
+        EXPECT_THROW(reader.readFile(pdfPath), std::runtime_error);
     }
 
-    TEST(ImageReader, readGrayJpg)
+    TEST(ImageReader, readFileJpg)
     {
-        auto &testSupport = ::test::support::get();
-        auto reader = ImageReader(testSupport.getContext());
-        auto const real = reader.read(testSupport.getIOPath() / "minimal.jpg").getImage();
-        EXPECT_EQ(x, real.size().width);
-        EXPECT_EQ(y, real.size().height);
-        EXPECT_EQ(1, real.channels());
-        EXPECT_EQ(0, real.at<std::uint8_t>(100, x / 2));       // black
-        EXPECT_EQ(76, real.at<std::uint8_t>(y / 2, 100));      // red
-        EXPECT_EQ(255, real.at<std::uint8_t>(y / 2, x / 2));   // white
-        EXPECT_EQ(29, real.at<std::uint8_t>(y / 2, x - 100));  // blue
-        EXPECT_EQ(150, real.at<std::uint8_t>(y - 100, x / 2)); // green
-    }
+        auto reader = ImageReader(::test::support::getContext());
+        auto const path = ::test::support::get().getIOPath() / "minimal.jpg";
+        auto const elements = reader.readFile(path);
+        ASSERT_EQ(1, elements.size());
 
-    TEST(ImageReader, readColoredPng)
-    {
-        auto &testSupport = ::test::support::get();
-        auto reader = ImageReader(testSupport.getContext(), api::LoadOptions{{}, {}, false});
-        auto const real = reader.read(testSupport.getIOPath() / "minimal.png").getImage();
-        EXPECT_EQ(x, real.size().width);
-        EXPECT_EQ(y, real.size().height);
-        EXPECT_EQ(3, real.channels());
-        EXPECT_EQ(cv::Vec3b(0, 0, 0), real.at<cv::Vec3b>(100, x / 2));         // black
-        EXPECT_EQ(cv::Vec3b(0, 0, 255), real.at<cv::Vec3b>(y / 2, 100));       // red
-        EXPECT_EQ(cv::Vec3b(255, 255, 255), real.at<cv::Vec3b>(y / 2, x / 2)); // white
-        EXPECT_EQ(cv::Vec3b(255, 0, 0), real.at<cv::Vec3b>(y / 2, x - 100));   // blue
-        EXPECT_EQ(cv::Vec3b(0, 255, 0), real.at<cv::Vec3b>(y - 100, x / 2));   // green
-    }
+        EXPECT_EQ(path.string(), elements[0].getIdent().annotation);
+        EXPECT_EQ(path, elements[0].getIdent().path);
+        EXPECT_FALSE(elements[0].getIdent().position);
 
-    TEST(ImageReader, readGrayPng)
-    {
-        auto &testSupport = ::test::support::get();
-        auto reader = ImageReader(testSupport.getContext());
-        auto const real = reader.read(testSupport.getIOPath() / "minimal.png").getImage();
-        EXPECT_EQ(x, real.size().width);
-        EXPECT_EQ(y, real.size().height);
-        EXPECT_EQ(1, real.channels());
-        EXPECT_EQ(0, real.at<std::uint8_t>(100, x / 2));       // black
-        EXPECT_EQ(76, real.at<std::uint8_t>(y / 2, 100));      // red
-        EXPECT_EQ(255, real.at<std::uint8_t>(y / 2, x / 2));   // white
-        EXPECT_EQ(29, real.at<std::uint8_t>(y / 2, x - 100));  // blue
-        EXPECT_EQ(149, real.at<std::uint8_t>(y - 100, x / 2)); // green
+        auto const &image = elements[0].getImage();
+        EXPECT_EQ(x, image.columns);
+        EXPECT_EQ(y, image.lines);
+        EXPECT_EQ(0, image.value(x / 2, 100));       // black
+        EXPECT_EQ(76, image.value(100, y / 2));      // red
+        EXPECT_EQ(255, image.value(x / 2, y / 2));   // white
+        EXPECT_EQ(29, image.value(x - 100, y / 2));  // blue
+        EXPECT_EQ(150, image.value(x / 2, y - 100)); // green
     }
 
     TEST(ImageReader, readFilePng)

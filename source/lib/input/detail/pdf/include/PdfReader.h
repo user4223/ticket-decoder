@@ -27,8 +27,6 @@ namespace input::detail
 
     std::vector<process::api::Element> readFile(std::filesystem::path path) const override;
 
-    ReadResult read(std::filesystem::path path) const override;
-
     static std::vector<unsigned int> selectedPages(std::vector<unsigned int> const &pageIndexes, unsigned int pageCount);
   };
 }

@@ -3,8 +3,6 @@
 
 #pragma once
 
-#include "ReadResult.h"
-
 #include "lib/input/api/include/LoadOptions.h"
 
 #include "lib/infrastructure/include/ContextFwd.h"
@@ -25,9 +23,6 @@ namespace input::detail
         virtual std::vector<std::string> supportedExtensions() const = 0;
 
         virtual std::vector<process::api::Element> readFile(std::filesystem::path path) const = 0;
-
-        [[deprecated("Use readFile() instead returning process::api::Element")]]
-        virtual ReadResult read(std::filesystem::path path) const = 0;
 
         static std::vector<std::shared_ptr<Reader>> createAll(infrastructure::Context &context, api::LoadOptions options = {});
 

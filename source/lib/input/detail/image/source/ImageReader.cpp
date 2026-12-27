@@ -6,6 +6,8 @@
 #include "lib/infrastructure/include/Context.h"
 #include "lib/infrastructure/include/Logging.h"
 
+#include "lib/process/api/include/Convert.h"
+
 #include <opencv2/imgcodecs.hpp>
 
 namespace input::detail
@@ -27,27 +29,11 @@ namespace input::detail
         auto image = cv::imread(path.string(), cv::ImreadModes::IMREAD_GRAYSCALE);
         if (image.empty())
         {
-            return {};
+            throw std::runtime_error("Failed to load image: " + path.string());
         }
 
-        auto destination = std::vector<std::uint8_t>(image.step * image.rows);
-        image.copyTo(cv::Mat(image.rows, image.cols, CV_8UC1, destination.data(), image.step));
-        auto result = std::vector<process::api::Element>();
-        result.emplace_back(process::api::Element(process::api::ImageBytes{
-                                                      (std::size_t)image.cols,
-                                                      (std::size_t)image.rows,
-                                                      image.step,
-                                                      std::move(destination)},
-                                                  path));
+        auto result = std::vector<process::api::Element>{};
+        result.emplace_back(process::api::Element(process::api::fromOpenvCv(image), path));
         return result;
-    }
-
-    ReadResult ImageReader::read(std::filesystem::path path) const
-    {
-        Reader::validate(path, supportedExtensions());
-        LOG_DEBUG(logger) << "Reading input: " << path;
-        return ReadResult(cv::imread(path.string(), options.grayscale
-                                                        ? cv::ImreadModes::IMREAD_GRAYSCALE
-                                                        : cv::ImreadModes::IMREAD_COLOR));
     }
 }

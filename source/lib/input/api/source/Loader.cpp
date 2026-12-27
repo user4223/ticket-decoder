@@ -9,6 +9,8 @@
 #include "lib/infrastructure/include/Logging.h"
 #include "lib/utility/include/FileSystem.h"
 
+#include "lib/process/api/include/Convert.h"
+
 #include <regex>
 #include <ostream>
 #include <numeric>
@@ -25,25 +27,24 @@ namespace input::api
             auto const &result = results.at(0);
             if (result.hasImage())
             {
-                auto const &image = result.getImage();
-                auto mat = cv::Mat((int)image.lines, (int)image.columns, CV_8UC1, (void *)image.bytes.data(), image.feed);
-                elements.emplace_back(InputElement::fromFile(path, std::move(mat.clone())));
-                return elements;
+                elements.emplace_back(InputElement::fromFile(
+                    path,
+                    process::api::toOpenCv(result.getImage())));
             }
-            else
-            {
-                return {};
-            }
+
+            return elements;
         }
+
         std::for_each(std::begin(results), std::end(results), [&path, &elements](auto &&result)
                       {
                         if (result.hasImage())
                         {
-                            auto const& ident = result.getIdent();
-                            auto const& image = result.getImage();
-                            auto mat = cv::Mat((int)image.lines, (int)image.columns, CV_8UC1, (void*)image.bytes.data(), image.feed);
-                            elements.emplace_back(InputElement::fromFile(path, ident.position.value_or(0), std::move(mat.clone())));
+                            elements.emplace_back(InputElement::fromFile(
+                                path,
+                                result.getIdent().position.value_or(0),
+                                process::api::toOpenCv(result.getImage())));
                         } });
+
         return elements;
     }
 

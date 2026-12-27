@@ -23,7 +23,5 @@ namespace input::detail
         std::vector<std::string> supportedExtensions() const override;
 
         std::vector<process::api::Element> readFile(std::filesystem::path path) const override;
-
-        ReadResult read(std::filesystem::path path) const override;
     };
 }
