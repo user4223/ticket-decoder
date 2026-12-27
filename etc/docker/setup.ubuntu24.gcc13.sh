@@ -14,7 +14,7 @@ docker buildx build ${WORKSPACE_ROOT} \
   --build-arg="GCC_VERSION=13"
 
 docker run -it \
-  --mount type=bind,source=${WORKSPACE_ROOT}/source,target=/ticket-decoder/source,readonly \
+  --mount type=bind,source=${WORKSPACE_ROOT}/source,target=/ticket-decoder/source \
   --mount type=bind,source=${WORKSPACE_ROOT}/images,target=/ticket-decoder/images,readonly \
   --mount type=bind,source=${WORKSPACE_ROOT}/CMakeLists.txt,target=/ticket-decoder/CMakeLists.txt,readonly \
   --mount type=bind,source=${WORKSPACE_ROOT}/build/ubuntu24.gcc13.Release,target=/ticket-decoder/build/Release/bin \
