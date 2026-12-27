@@ -12,5 +12,6 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     opencv::opencv_core_alias
     easyloggingpp::easyloggingpp
     ticket-decoder-utility
+    ticket-decoder-process-api
     ticket-decoder-input-camera
     ticket-decoder-input-detail-api)

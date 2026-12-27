@@ -10,6 +10,8 @@
 
 #include "lib/utility/include/FileSystem.h"
 
+#include <algorithm>
+
 namespace input::detail
 {
     std::vector<std::shared_ptr<Reader>> Reader::createAll(infrastructure::Context &context, api::LoadOptions options)
