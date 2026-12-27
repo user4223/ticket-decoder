@@ -34,7 +34,7 @@ namespace input::detail
         }
 
         auto const extension = utility::normalizeExtension(path);
-        if (std::find(allowedLowerCaseExtensions.cbegin(), allowedLowerCaseExtensions.cend(), extension) == allowedLowerCaseExtensions.cend())
+        if (std::find(std::cbegin(allowedLowerCaseExtensions), std::cend(allowedLowerCaseExtensions), extension) == std::cend(allowedLowerCaseExtensions))
         {
             throw std::runtime_error("Requested input file has unexpected extension: " + path.string());
         }
