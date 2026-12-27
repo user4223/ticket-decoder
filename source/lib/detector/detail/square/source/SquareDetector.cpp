@@ -46,16 +46,16 @@ namespace detector::detail
         auto gray = dip::toGray(input);
         auto equalized = cv::Mat();
         auto imageDescriptor = ip::filter( // clang-format off
-        FilterPipeDescriptor::fromImage(gray.clone()),
-        debugController.getAs<unsigned int>("squareDetector.imageProcessing.step"),
-        {
-            ip::equalize(claheParameters), // C ontrast L imited A daptive H istogram E qualization
-            ip::cloneInto(equalized),      // Keep a copy of equalized image 4 later
-            ip::smooth(debugController.getAs<int>("squareDetector.imageProcessing.smooth")), // Gauss, that's it
-            ip::binarize(5, 1),            // Adaptive gaussian threshold binarization
-            ip::close(rect3x3Kernel, 1),   // Morph close x times -> remove small dark pixesl
-            ip::open(rect3x3Kernel, 3),    // Morph open x times -> join near remaining pixels
-        }); // clang-format on
+            FilterPipeDescriptor::fromImage(gray.clone()),
+            debugController.getAs<unsigned int>("squareDetector.imageProcessing.step"),
+            {
+                ip::equalize(claheParameters), // C ontrast L imited A daptive H istogram E qualization
+                ip::cloneInto(equalized),      // Keep a copy of equalized image 4 later
+                ip::smooth(debugController.getAs<int>("squareDetector.imageProcessing.smooth")), // Gauss, that's it
+                ip::binarize(5, 1),            // Adaptive gaussian threshold binarization
+                ip::close(rect3x3Kernel, 1),   // Morph close x times -> remove small dark pixesl
+                ip::open(rect3x3Kernel, 3),    // Morph open x times -> join near remaining pixels
+            }); // clang-format on
 
         auto const minimalSize = input.rows * input.cols * (1. / 100.);
         auto pipeDescriptor = cd::filter( // clang-format off
