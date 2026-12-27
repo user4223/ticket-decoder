@@ -16,7 +16,7 @@
 
 namespace input::api
 {
-    std::vector<InputElement> createInputElement(std::vector<process::api::Element> &&results, std::filesystem::path path)
+    std::vector<InputElement> createInputElement(std::vector<process::api::Element> &&results)
     {
         auto elements = std::vector<InputElement>{};
         if (results.size() == 1)
@@ -24,21 +24,23 @@ namespace input::api
             auto const &result = results.at(0);
             if (result.hasImage())
             {
+                auto const &ident = result.getIdent();
                 elements.emplace_back(InputElement::fromFile(
-                    path,
+                    ident.path.value_or(""),
                     process::api::toOpenCv(result.getImage())));
             }
 
             return elements;
         }
 
-        std::for_each(std::begin(results), std::end(results), [&path, &elements](auto &&result)
+        std::for_each(std::begin(results), std::end(results), [&elements](auto &&result)
                       {
                         if (result.hasImage())
                         {
+                            auto const &ident = result.getIdent();
                             elements.emplace_back(InputElement::fromFile(
-                                path,
-                                result.getIdent().position.value_or(0),
+                                ident.path.value_or(""),
+                                ident.position.value_or(0),
                                 process::api::toOpenCv(result.getImage())));
                         } });
 
@@ -47,7 +49,7 @@ namespace input::api
 
     std::size_t loadFile(Reader const &reader, std::filesystem::path path, std::function<bool(InputElement &&)> consumer)
     {
-        auto elements = createInputElement(reader.readFile(path), path);
+        auto elements = createInputElement(reader.readFile(path));
         auto count = 0;
         auto resume = std::accumulate(std::begin(elements), std::end(elements), true, [&](auto resume, auto &&element)
                                       {
