@@ -5,6 +5,7 @@
 
 #include "LoadOptions.h"
 #include "LoadResult.h"
+#include "Reader.h"
 
 #include "lib/input/api/include/InputElement.h"
 
@@ -13,30 +14,24 @@
 
 #include <filesystem>
 #include <vector>
-#include <map>
 #include <functional>
 #include <future>
 
 namespace input::detail
 {
-    class Reader;
+    class FileReader;
 };
 
 namespace input::api
 {
     class Loader
     {
-    public:
-        using ReaderMap = std::map<std::string, std::shared_ptr<detail::Reader>>;
-
     private:
         infrastructure::Logger logger;
-        ReaderMap const readers;
+        Reader reader;
 
     public:
-        Loader(infrastructure::Context &context, std::vector<std::shared_ptr<detail::Reader>> readers);
-
-        Loader(infrastructure::Context &context, LoadOptions options = {});
+        Loader(infrastructure::Context &context, LoadOptions options = LoadOptions::DEFAULT);
 
         LoadResult load(std::filesystem::path path) const;
 

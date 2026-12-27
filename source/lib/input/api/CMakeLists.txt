@@ -14,4 +14,9 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     ticket-decoder-utility
     ticket-decoder-process-api
     ticket-decoder-input-camera
-    ticket-decoder-input-detail-api)
+    ticket-decoder-input-detail-api
+    ticket-decoder-input-detail-image)
+
+IF (WITH_PDF_INPUT)
+    target_link_libraries(${PROJECT_NAME} PRIVATE ticket-decoder-input-detail-pdf)
+ENDIF()

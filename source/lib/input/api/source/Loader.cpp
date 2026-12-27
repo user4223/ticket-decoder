@@ -3,8 +3,6 @@
 
 #include "../include/Loader.h"
 
-#include "lib/input/detail/api/include/Reader.h"
-
 #include "lib/infrastructure/include/Context.h"
 #include "lib/infrastructure/include/Logging.h"
 #include "lib/utility/include/FileSystem.h"
@@ -14,14 +12,13 @@
 #include <regex>
 #include <ostream>
 #include <numeric>
-#include <ranges>
+#include <vector>
 
 namespace input::api
 {
-    std::vector<InputElement> createInputElement(detail::Reader const &reader, std::filesystem::path path)
+    std::vector<InputElement> createInputElement(std::vector<process::api::Element> &&results, std::filesystem::path path)
     {
         auto elements = std::vector<InputElement>{};
-        auto results = reader.readFile(path);
         if (results.size() == 1)
         {
             auto const &result = results.at(0);
@@ -48,29 +45,9 @@ namespace input::api
         return elements;
     }
 
-    Loader::ReaderMap createExtensionReaderMap(std::vector<std::shared_ptr<detail::Reader>> readers)
+    std::size_t loadFile(Reader const &reader, std::filesystem::path path, std::function<bool(InputElement &&)> consumer)
     {
-        auto map = std::map<std::string, std::shared_ptr<detail::Reader>>{};
-        std::for_each(std::begin(readers), std::end(readers), [&](auto reader)
-                      { 
-                        auto const extensions = reader->supportedExtensions(); 
-                        std::for_each(std::begin(extensions), std::end(extensions), [&](auto extension)
-                        {  map.emplace(extension, reader); }); });
-        return map;
-    }
-
-    std::size_t loadFile(Loader::ReaderMap const &readers, std::filesystem::path path, std::function<bool(InputElement &&)> consumer)
-    {
-        if (!std::filesystem::is_regular_file(path))
-        {
-            return 0;
-        }
-        auto reader = readers.find(utility::normalizeExtension(path));
-        if (reader == std::end(readers))
-        {
-            return 0;
-        }
-        auto elements = createInputElement(*(reader->second), path);
+        auto elements = createInputElement(reader.readFile(path), path);
         auto count = 0;
         auto resume = std::accumulate(std::begin(elements), std::end(elements), true, [&](auto resume, auto &&element)
                                       {
@@ -85,7 +62,7 @@ namespace input::api
         return count;
     }
 
-    std::size_t loadDirectory(Loader::ReaderMap const &readers, std::filesystem::path path, std::function<bool(InputElement &&)> consumer)
+    std::size_t loadDirectory(Reader const &reader, std::filesystem::path path, std::function<bool(InputElement &&)> consumer)
     {
         if (!std::filesystem::is_directory(path))
         {
@@ -101,7 +78,7 @@ namespace input::api
             {
                 continue;
             }
-            counter += loadFile(readers, entry.path(), [&](auto &&element)
+            counter += loadFile(reader, entry.path(), [&](auto &&element)
                                 { return resume = consumer(std::move(element)); });
             if (!resume)
             {
@@ -111,13 +88,9 @@ namespace input::api
         return counter;
     }
 
-    Loader::Loader(infrastructure::Context &context, std::vector<std::shared_ptr<detail::Reader>> r)
-        : logger(CREATE_LOGGER(context.getLoggerFactory())), readers(createExtensionReaderMap(std::move(r)))
-    {
-    }
-
     Loader::Loader(infrastructure::Context &context, LoadOptions options)
-        : Loader(context, detail::Reader::createAll(context, options))
+        : logger(CREATE_LOGGER(context.getLoggerFactory())),
+          reader(context, options)
     {
     }
 
@@ -141,12 +114,12 @@ namespace input::api
         auto count = 0;
         if (std::filesystem::is_regular_file(path))
         {
-            count = loadFile(readers, path, handler);
+            count = loadFile(reader, path, handler);
             LOG_DEBUG(logger) << "Loaded " << count << " image(s) from file synchronously: " << path;
         }
         else
         {
-            count = loadDirectory(readers, path, handler);
+            count = loadDirectory(reader, path, handler);
             LOG_INFO(logger) << "Loaded " << count << " image(s) from directory synchronously: " << path;
         }
         return count;
@@ -160,18 +133,18 @@ namespace input::api
         }
         if (std::filesystem::is_regular_file(path))
         {
-            return LoadResult([logger = this->logger, readers = this->readers, path](auto consumer)
+            return LoadResult([logger = this->logger, reader = this->reader, path](auto consumer)
                               {
-                                  auto const count = loadFile(readers, path, [consumer](auto &&element)
+                                  auto const count = loadFile(reader, path, [consumer](auto &&element)
                                                     {   return consumer(std::move(element)); });
 
                                   LOG_DEBUG(logger) << "Loaded " << count << " image(s) from file asynchronously: " << path; });
         }
         else
         {
-            return LoadResult([logger = this->logger, readers = this->readers, path](auto consumer)
+            return LoadResult([logger = this->logger, reader = this->reader, path](auto consumer)
                               {
-                                  auto const count = loadDirectory(readers, path, [consumer](auto &&element)
+                                  auto const count = loadDirectory(reader, path, [consumer](auto &&element)
                                                      {  return consumer(std::move(element)); });
 
                                   LOG_INFO(logger) << "Loaded " << count << " image(s) from directory asynchronously: " << path; });
@@ -180,19 +153,23 @@ namespace input::api
 
     std::future<std::size_t> Loader::loadAsync(std::filesystem::path path, std::function<bool(InputElement &&)> handler) const
     {
+        if (!std::filesystem::exists(path))
+        {
+            throw std::runtime_error(std::string("Path to load input elements from does not exist: ") + path.string());
+        }
         if (std::filesystem::is_regular_file(path))
         {
-            return std::async(std::launch::async, [logger = this->logger, readers = this->readers, path, handler]()
+            return std::async(std::launch::async, [logger = this->logger, reader = this->reader, path, handler]()
                               {
-                                auto const count = loadFile(readers, path, handler);
+                                auto const count = loadFile(reader, path, handler);
                                 LOG_DEBUG(logger) << "Loaded " << count << " image(s) from file asynchronously: " << path;
                                 return count; });
         }
         else
         {
-            return std::async(std::launch::async, [logger = this->logger, readers = this->readers, path, handler]()
+            return std::async(std::launch::async, [logger = this->logger, reader = this->reader, path, handler]()
                               {
-                                auto const count = loadDirectory(readers, path, handler);
+                                auto const count = loadDirectory(reader, path, handler);
                                 LOG_INFO(logger) << "Loaded " << count << " image(s) from directory asynchronously: " << path;
                                 return count; });
         }

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: (C) 2022 user4223 and (other) contributors to ticket-decoder <https://github.com/user4223/ticket-decoder>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "../include/ImageReader.h"
+#include "../include/ImageFileReader.h"
 
 #include "lib/infrastructure/include/Context.h"
 #include "lib/infrastructure/include/Logging.h"
@@ -12,19 +12,19 @@
 
 namespace input::detail
 {
-    ImageReader::ImageReader(infrastructure::Context &context, api::LoadOptions o)
+    ImageFileReader::ImageFileReader(infrastructure::Context &context, api::LoadOptions o)
         : logger(CREATE_LOGGER(context.getLoggerFactory())), options(std::move(o))
     {
     }
 
-    std::vector<std::string> ImageReader::supportedExtensions() const
+    std::vector<std::string> ImageFileReader::supportedExtensions() const
     {
         return {".png", ".jpeg", ".jpg"};
     }
 
-    std::vector<process::api::Element> ImageReader::readFile(std::filesystem::path path) const
+    std::vector<process::api::Element> ImageFileReader::readFile(std::filesystem::path path) const
     {
-        Reader::validate(path, supportedExtensions());
+        FileReader::validate(path, supportedExtensions());
         LOG_DEBUG(logger) << "Reading input: " << path;
         auto image = cv::imread(path.string(), cv::ImreadModes::IMREAD_GRAYSCALE);
         if (image.empty())

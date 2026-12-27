@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "lib/input/detail/api/include/Reader.h"
+#include "lib/input/detail/api/include/FileReader.h"
 
 #include "lib/infrastructure/include/ContextFwd.h"
 #include "lib/infrastructure/include/Logger.h"
@@ -13,7 +13,7 @@
 namespace input::detail
 {
 
-  class PdfReader : public Reader
+  class PdfFileReader : public FileReader
   {
     infrastructure::Logger logger;
     struct Internal;
@@ -21,7 +21,7 @@ namespace input::detail
     std::shared_ptr<Internal> internal; // shared to make forward decl type possible
 
   public:
-    PdfReader(infrastructure::Context &context, api::LoadOptions options = api::LoadOptions::DEFAULT);
+    PdfFileReader(infrastructure::Context &context, api::LoadOptions options = api::LoadOptions::DEFAULT);
 
     std::vector<std::string> supportedExtensions() const override;
 

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: (C) 2022 user4223 and (other) contributors to ticket-decoder <https://github.com/user4223/ticket-decoder>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "../include/PdfReader.h"
+#include "../include/PdfFileReader.h"
 
 #include "lib/infrastructure/include/Context.h"
 #include "lib/infrastructure/include/Logging.h"
@@ -25,7 +25,7 @@ namespace input::detail
         return;
     }
 
-    struct PdfReader::Internal
+    struct PdfFileReader::Internal
     {
         poppler::page_renderer renderer;
         api::LoadOptions options;
@@ -43,18 +43,18 @@ namespace input::detail
         }
     };
 
-    PdfReader::PdfReader(infrastructure::Context &context, api::LoadOptions o)
+    PdfFileReader::PdfFileReader(infrastructure::Context &context, api::LoadOptions o)
         : logger(CREATE_LOGGER(context.getLoggerFactory())),
           internal(std::make_shared<Internal>(std::move(o)))
     {
     }
 
-    std::vector<std::string> PdfReader::supportedExtensions() const
+    std::vector<std::string> PdfFileReader::supportedExtensions() const
     {
         return {".pdf"};
     }
 
-    std::vector<unsigned int> PdfReader::selectedPages(std::vector<unsigned int> const &pageIndexes, unsigned int pageCount)
+    std::vector<unsigned int> PdfFileReader::selectedPages(std::vector<unsigned int> const &pageIndexes, unsigned int pageCount)
     {
         if (pageCount == 0)
         {
@@ -74,9 +74,9 @@ namespace input::detail
         return pages;
     }
 
-    std::vector<process::api::Element> PdfReader::readFile(std::filesystem::path path) const
+    std::vector<process::api::Element> PdfFileReader::readFile(std::filesystem::path path) const
     {
-        Reader::validate(path, supportedExtensions());
+        FileReader::validate(path, supportedExtensions());
         LOG_DEBUG(logger) << "Reading input: " << path;
 
         auto const document = std::unique_ptr<poppler::document const>(poppler::document::load_from_file(path.string()));

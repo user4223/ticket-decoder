@@ -9,14 +9,14 @@
 #include "test/support/include/TestSupport.h"
 #include "test/support/include/TempPath.h"
 
-#include "lib/input/detail/image/include/ImageReader.h"
+#include "lib/input/detail/image/include/ImageFileReader.h"
 
 namespace input::detail
 {
     static auto const x = 1050;
     static auto const y = 1485;
 
-    TEST(ImageReader, readFileInvalidThrows)
+    TEST(ImageFileReader, readFileInvalidThrows)
     {
         auto const tempPath = ::test::support::TempPath(false);
         auto const pdfPath = tempPath.get() / "invalid.png";
@@ -24,14 +24,14 @@ namespace input::detail
             auto output = std::ofstream(pdfPath, std::ios::binary);
             output << "not a PNG";
         }
-        auto reader = ImageReader(::test::support::getContext(), {});
+        auto reader = ImageFileReader(::test::support::getContext(), {});
 
         EXPECT_THROW(reader.readFile(pdfPath), std::runtime_error);
     }
 
-    TEST(ImageReader, readFileJpg)
+    TEST(ImageFileReader, readFileJpg)
     {
-        auto reader = ImageReader(::test::support::getContext());
+        auto reader = ImageFileReader(::test::support::getContext());
         auto const path = ::test::support::get().getIOPath() / "minimal.jpg";
         auto const elements = reader.readFile(path);
         ASSERT_EQ(1, elements.size());
@@ -50,9 +50,9 @@ namespace input::detail
         EXPECT_EQ(150, image.value(x / 2, y - 100)); // green
     }
 
-    TEST(ImageReader, readFilePng)
+    TEST(ImageFileReader, readFilePng)
     {
-        auto reader = ImageReader(::test::support::getContext());
+        auto reader = ImageFileReader(::test::support::getContext());
         auto const path = ::test::support::get().getIOPath() / "minimal.png";
         auto const elements = reader.readFile(path);
         ASSERT_EQ(1, elements.size());
