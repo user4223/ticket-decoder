@@ -17,10 +17,10 @@
 #include <functional>
 #include <future>
 
-namespace input::detail
+namespace process::api
 {
-    class FileReader;
-};
+    class ExecutionPipe;
+}
 
 namespace input::api
 {
@@ -32,6 +32,10 @@ namespace input::api
 
     public:
         Loader(infrastructure::Context &context, LoadOptions options = LoadOptions::DEFAULT);
+        Loader(Loader const &) = delete;
+        Loader(Loader &&) = default;
+        Loader &operator=(Loader const &) = delete;
+        Loader &operator=(Loader &&) = default;
 
         LoadResult load(std::filesystem::path path) const;
 
@@ -40,5 +44,7 @@ namespace input::api
         LoadResult loadAsync(std::filesystem::path path) const;
 
         std::future<std::size_t> loadAsync(std::filesystem::path path, std::function<bool(InputElement &&)> handler) const;
+
+        std::future<std::size_t> load(std::filesystem::path path, process::api::ExecutionPipe &executionPipe) const;
     };
 }

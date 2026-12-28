@@ -48,7 +48,8 @@ namespace input::api
 
     TEST(Loader, asyncDirectory)
     {
-        auto elements = createLoader().loadAsync(ioEtc());
+        auto loader = createLoader();
+        auto elements = loader.loadAsync(ioEtc());
         while (elements.inProgress())
         {
             std::this_thread::yield();
@@ -64,9 +65,10 @@ namespace input::api
 
     TEST(Loader, asyncDirectoryWithHandler)
     {
+        auto loader = createLoader();
         auto result = std::vector<InputElement>{};
-        auto future = createLoader().loadAsync(ioEtc(), [&result](auto &&element)
-                                               {
+        auto future = loader.loadAsync(ioEtc(), [&result](auto &&element)
+                                       {
                                             result.emplace_back(std::move(element));
                                             return true; });
         EXPECT_EQ(expectedItems, future.get());
@@ -80,9 +82,10 @@ namespace input::api
 
     TEST(Loader, asyncDirectoryTerminatesEarlier)
     {
+        auto loader = createLoader();
         auto result = std::vector<InputElement>{};
-        auto future = createLoader().loadAsync(ioEtc(), [&result](auto &&element)
-                                               {
+        auto future = loader.loadAsync(ioEtc(), [&result](auto &&element)
+                                       {
                                             result.emplace_back(std::move(element));
                                             return false; });
         EXPECT_EQ(1, future.get());

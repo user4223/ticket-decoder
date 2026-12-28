@@ -155,6 +155,13 @@ namespace process::api
         return *this;
     }
 
+    ExecutionPipe &ExecutionPipe::enqueue(std::vector<Element> &&elements)
+    {
+        std::for_each(std::begin(elements), std::end(elements), [this](auto &element)
+                      { enqueue(std::move(element)); });
+        return *this;
+    }
+
     std::optional<Element> ExecutionPipe::dequeue(std::chrono::milliseconds timeout)
     {
         return internal->outputQueue.popOrWait(timeout);

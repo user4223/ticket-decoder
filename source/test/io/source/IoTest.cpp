@@ -11,7 +11,6 @@
 #include "test/support/include/TestSupport.h"
 
 using namespace input::api;
-using namespace input::detail;
 using namespace output::api;
 
 std::filesystem::path getSourcePath()

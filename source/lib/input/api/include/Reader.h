@@ -21,6 +21,10 @@ namespace input::api
 
     public:
         Reader(infrastructure::Context &context, api::LoadOptions options = api::LoadOptions::DEFAULT);
+        Reader(Reader const &) = delete;
+        Reader(Reader &&) = default;
+        Reader &operator=(Reader const &) = delete;
+        Reader &operator=(Reader &&) = default;
 
         std::vector<process::api::Element> readFile(std::filesystem::path path) const;
     };

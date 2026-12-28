@@ -49,6 +49,8 @@ namespace process::api
 
         ExecutionPipe &enqueue(Element &&element);
 
+        ExecutionPipe &enqueue(std::vector<Element> &&element);
+
         std::optional<Element> dequeue(std::chrono::milliseconds timeout);
 
         ExecutionPipe &withPreparator(PreparatorTransformer transformer);
