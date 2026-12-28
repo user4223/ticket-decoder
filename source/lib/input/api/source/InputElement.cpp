@@ -3,6 +3,9 @@
 
 #include "../include/InputElement.h"
 
+#include "lib/process/api/include/Element.h"
+#include "lib/process/api/include/Convert.h"
+
 #include <numeric>
 #include <regex>
 
@@ -69,6 +72,37 @@ namespace input::api
     InputElement InputElement::fromCamera(cv::Mat &&image)
     {
         return InputElement(CAMERA_ANNOTATION, std::move(image));
+    }
+
+    std::vector<InputElement> InputElement::fromElements(std::vector<process::api::Element> &&results)
+    {
+        auto elements = std::vector<InputElement>{};
+        if (results.size() == 1)
+        {
+            auto const &result = results.at(0);
+            if (result.hasImage())
+            {
+                auto const &ident = result.getIdent();
+                elements.emplace_back(InputElement::fromFile(
+                    ident.path.value_or(""),
+                    process::api::toOpenCv(result.getImage())));
+            }
+
+            return elements;
+        }
+
+        std::for_each(std::begin(results), std::end(results), [&elements](auto &&result)
+                      {
+                        if (result.hasImage())
+                        {
+                            auto const &ident = result.getIdent();
+                            elements.emplace_back(InputElement::fromFile(
+                                ident.path.value_or(""),
+                                ident.position.value_or(0),
+                                process::api::toOpenCv(result.getImage())));
+                        } });
+
+        return elements;
     }
 
     bool InputElement::isValid() const

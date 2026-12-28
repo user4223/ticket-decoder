@@ -16,40 +16,9 @@
 
 namespace input::api
 {
-    std::vector<InputElement> createInputElement(std::vector<process::api::Element> &&results)
-    {
-        auto elements = std::vector<InputElement>{};
-        if (results.size() == 1)
-        {
-            auto const &result = results.at(0);
-            if (result.hasImage())
-            {
-                auto const &ident = result.getIdent();
-                elements.emplace_back(InputElement::fromFile(
-                    ident.path.value_or(""),
-                    process::api::toOpenCv(result.getImage())));
-            }
-
-            return elements;
-        }
-
-        std::for_each(std::begin(results), std::end(results), [&elements](auto &&result)
-                      {
-                        if (result.hasImage())
-                        {
-                            auto const &ident = result.getIdent();
-                            elements.emplace_back(InputElement::fromFile(
-                                ident.path.value_or(""),
-                                ident.position.value_or(0),
-                                process::api::toOpenCv(result.getImage())));
-                        } });
-
-        return elements;
-    }
-
     std::size_t loadFile(Reader const &reader, std::filesystem::path path, std::function<bool(InputElement &&)> consumer)
     {
-        auto elements = createInputElement(reader.readFile(path));
+        auto elements = InputElement::fromElements(reader.readFile(path));
         auto count = 0;
         auto resume = std::accumulate(std::begin(elements), std::end(elements), true, [&](auto resume, auto &&element)
                                       {
@@ -59,8 +28,7 @@ namespace input::api
                                         }
                                         auto result = consumer(std::move(element));
                                         count += 1;
-                                        return result;
-                                    });
+                                        return result; });
         return count;
     }
 
@@ -133,6 +101,7 @@ namespace input::api
         {
             throw std::runtime_error(std::string("Path to load input elements from does not exist: ") + path.string());
         }
+
         if (std::filesystem::is_regular_file(path))
         {
             return LoadResult([logger = this->logger, reader = this->reader, path](auto consumer)
@@ -159,6 +128,7 @@ namespace input::api
         {
             throw std::runtime_error(std::string("Path to load input elements from does not exist: ") + path.string());
         }
+
         if (std::filesystem::is_regular_file(path))
         {
             return std::async(std::launch::async, [logger = this->logger, reader = this->reader, path, handler]()
