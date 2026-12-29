@@ -66,7 +66,7 @@ namespace process::api
                           .withInterpreter(testInterpreter)
                           .startExecution()
                           .enqueue(Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{0}}, std::string("test")))
-                          .dequeue(std::chrono::milliseconds(500));
+                          .dequeue();
 
         ASSERT_TRUE(result);
         EXPECT_EQ(result->getContent().toString(), "1");
@@ -81,7 +81,7 @@ namespace process::api
                           .withInterpreter(testInterpreter)
                           .startExecution()
                           .enqueue(Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{0}}, std::string("test")))
-                          .dequeue(std::chrono::milliseconds(500));
+                          .dequeue();
 
         ASSERT_TRUE(result);
         EXPECT_EQ(result->getContent().toString(), "3");
@@ -104,7 +104,7 @@ namespace process::api
         std::vector<Element> results;
         while (results.size() < 50)
         {
-            auto element = pipe.dequeue(std::chrono::milliseconds(500));
+            auto element = pipe.dequeue();
             if (element)
             {
                 results.emplace_back(std::move(*element));

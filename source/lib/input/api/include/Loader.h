@@ -16,6 +16,7 @@
 #include <vector>
 #include <functional>
 #include <future>
+#include <tuple>
 
 namespace process::api
 {
@@ -45,6 +46,11 @@ namespace input::api
 
         std::future<std::size_t> loadAsync(std::filesystem::path path, std::function<bool(InputElement &&)> handler) const;
 
-        std::future<std::size_t> load(std::filesystem::path path, process::api::ExecutionPipe &executionPipe) const;
+        /* Loads all files from given path (single file or directory recursively) able to be processed and
+           returns a future delivering 2 counter values. The first is the count of files detected to be compatible and enqueued,
+           the second is the no of elements made from it while a file having 2 pages is resulting in 2 elements.
+           Load elements are enqueued into given execution pipe instance for futher processing.
+         */
+        std::future<std::tuple<std::size_t, std::size_t>> load(std::filesystem::path path, process::api::ExecutionPipe &executionPipe) const;
     };
 }

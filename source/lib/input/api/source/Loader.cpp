@@ -149,7 +149,7 @@ namespace input::api
         }
     }
 
-    std::future<std::size_t> Loader::load(std::filesystem::path path, process::api::ExecutionPipe &executionPipe) const
+    std::future<std::tuple<std::size_t, std::size_t>> Loader::load(std::filesystem::path path, process::api::ExecutionPipe &executionPipe) const
     {
         if (!std::filesystem::exists(path))
         {
@@ -158,15 +158,21 @@ namespace input::api
 
         if (std::filesystem::is_regular_file(path))
         {
-            auto promise = std::promise<std::size_t>();
+            auto promise = std::promise<std::tuple<std::size_t, std::size_t>>();
             auto future = promise.get_future();
             try
             {
                 auto elements = reader.readFile(path);
                 auto const count = elements.size();
-                executionPipe.enqueue(std::move(elements));
-
-                promise.set_value(count);
+                if (count == 0)
+                {
+                    promise.set_value(std::make_tuple(0, count));
+                }
+                else
+                {
+                    executionPipe.enqueue(std::move(elements));
+                    promise.set_value(std::make_tuple(1, count));
+                }
             }
             catch (std::exception const &e)
             {
@@ -179,7 +185,8 @@ namespace input::api
             return std::async(std::launch::async, [&, path]()
                               {
                                 auto const hiddenRegex = std::regex("[.].*", std::regex_constants::icase);
-                                auto count = std::size_t(0);
+                                auto fileCount = std::size_t(0);
+                                auto elementCount = std::size_t(0);
                                 for (auto const &entry : std::filesystem::recursive_directory_iterator(path))
                                 {
                                     auto const basename = entry.path().filename().string();
@@ -187,11 +194,16 @@ namespace input::api
                                     {
                                         continue;
                                     }
-                                    auto elements = reader.readFile(path);
-                                    count += elements.size();
+                                    auto elements = reader.readFile(entry.path());
+                                    if (elements.empty())
+                                    {
+                                        continue;
+                                    }
+                                    fileCount += 1;
+                                    elementCount += elements.size();
                                     executionPipe.enqueue(std::move(elements));
                                 }
-                                return count; });
+                                return std::make_tuple(fileCount, elementCount); });
         }
     }
 }

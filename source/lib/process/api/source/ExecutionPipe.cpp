@@ -18,10 +18,9 @@ namespace process::api
 
     class ExecutionPipe::Internal
     {
+    public:
         std::atomic_bool terminated = false;
         std::atomic_bool started = false;
-
-    public:
         process::detail::Queue<Element> inputQueue;
         process::detail::Queue<Element> outputQueue;
         std::size_t threadCount;
@@ -139,6 +138,10 @@ namespace process::api
 
     ExecutionPipe &ExecutionPipe::startExecution()
     {
+        if (internal->terminated)
+        {
+            throw std::runtime_error("Termination in progress, start of execution not possible anymore");
+        }
         internal->start();
         return *this;
     }
@@ -151,14 +154,30 @@ namespace process::api
 
     ExecutionPipe &ExecutionPipe::enqueue(Element &&element)
     {
+        if (internal->terminated)
+        {
+            throw std::runtime_error("Termination in progress, enqueue not possible anymore");
+        }
+        if (!internal->started)
+        {
+            startExecution();
+        }
         internal->inputQueue.push(std::move(element));
         return *this;
     }
 
     ExecutionPipe &ExecutionPipe::enqueue(std::vector<Element> &&elements)
     {
+        if (internal->terminated)
+        {
+            throw std::runtime_error("Termination in progress, enqueue not possible anymore");
+        }
+        if (!internal->started)
+        {
+            startExecution();
+        }
         std::for_each(std::begin(elements), std::end(elements), [this](auto &element)
-                      { enqueue(std::move(element)); });
+                      { internal->inputQueue.push(std::move(element)); });
         return *this;
     }
 
