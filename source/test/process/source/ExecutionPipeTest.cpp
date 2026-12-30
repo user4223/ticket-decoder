@@ -22,7 +22,7 @@ namespace process::api
     { return std::make_optional(BarcodeBytes{std::vector<std::uint8_t>{static_cast<std::uint8_t>(input.bytes.at(0) + 1u)}}); };
 
     static auto testInterpreter = [](auto const &input)
-    { return std::make_optional(Content(std::string(1, input.bytes.at(0) + '0'))); };
+    { return std::make_optional(Content(std::string(1, input.getBytes().at(0) + '0'))); };
 
     TEST(ExecutionPipe, fullSynchronousChain)
     {

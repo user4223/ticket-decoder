@@ -6,9 +6,6 @@
 #include "lib/detector/api/include/Descriptor.h"
 
 #include "lib/infrastructure/include/Context.h"
-#include "lib/infrastructure/include/Logging.h"
-
-#include "lib/dip/include/Transform.h"
 
 namespace detector::api
 {
@@ -23,10 +20,9 @@ namespace detector::api
 
     Result NopDetector::detect(cv::Mat const &input)
     {
-        auto gray = dip::toGray(input);
-        auto const size = gray.size();
+        auto const size = input.size();
         return Result{
-            {api::Descriptor{0, {}, cv::Rect{2, 2, size.width - 4, size.height - 4}, std::move(gray)}},
+            {api::Descriptor{0, {}, cv::Rect{0, 0, size.width, size.height}, std::move(input)}},
             std::nullopt,
             std::nullopt};
     }

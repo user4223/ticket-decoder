@@ -21,6 +21,7 @@ namespace process::api
     public:
         std::atomic_bool terminated = false;
         std::atomic_bool started = false;
+        std::atomic_int inFlight = 0;
         process::detail::Queue<Element> inputQueue;
         process::detail::Queue<Element> outputQueue;
         std::size_t threadCount;
@@ -131,6 +132,11 @@ namespace process::api
         internal = std::make_shared<Internal>(threadCount, dutyCycle);
     }
 
+    bool ExecutionPipe::empty() const
+    {
+        return internal->inFlight.load() == 0;
+    }
+
     Element ExecutionPipe::execute(Element &&element)
     {
         return internal->execute(std::move(element));
@@ -162,6 +168,7 @@ namespace process::api
         {
             startExecution();
         }
+        internal->inFlight++;
         internal->inputQueue.push(std::move(element));
         return *this;
     }
@@ -176,6 +183,7 @@ namespace process::api
         {
             startExecution();
         }
+        internal->inFlight += elements.size();
         std::for_each(std::begin(elements), std::end(elements), [this](auto &element)
                       { internal->inputQueue.push(std::move(element)); });
         return *this;
@@ -183,7 +191,12 @@ namespace process::api
 
     std::optional<Element> ExecutionPipe::dequeue(std::chrono::milliseconds timeout)
     {
-        return internal->outputQueue.popOrWait(timeout);
+        auto result = internal->outputQueue.popOrWait(timeout);
+        if (result)
+        {
+            internal->inFlight--;
+        }
+        return result;
     }
 
     ExecutionPipe &ExecutionPipe::withPreparator(PreparatorTransformer transformer)

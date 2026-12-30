@@ -33,7 +33,9 @@ namespace process::api
         ExecutionPipe(
             infrastructure::Context &context,
             std::size_t threadCount = 0, // 0 means no of possible cores
-            std::chrono::milliseconds dutyCycle = std::chrono::milliseconds(500));
+            std::chrono::milliseconds dutyCycle = std::chrono::milliseconds(100));
+
+        bool empty() const;
 
         /* Executes the given element synchronously.
          */
@@ -51,7 +53,7 @@ namespace process::api
 
         ExecutionPipe &enqueue(std::vector<Element> &&element);
 
-        std::optional<Element> dequeue(std::chrono::milliseconds timeout = std::chrono::milliseconds(500));
+        std::optional<Element> dequeue(std::chrono::milliseconds timeout = std::chrono::milliseconds(100));
 
         ExecutionPipe &withPreparator(PreparatorTransformer transformer);
 

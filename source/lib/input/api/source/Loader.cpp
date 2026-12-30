@@ -184,10 +184,10 @@ namespace input::api
         {
             return std::async(std::launch::async, [&, path]()
                               {
-                                auto const hiddenRegex = std::regex("[.].*", std::regex_constants::icase);
+                                auto const hiddenRegex = std::regex("[.].*");
                                 auto fileCount = std::size_t(0);
                                 auto elementCount = std::size_t(0);
-                                for (auto const &entry : std::filesystem::recursive_directory_iterator(path))
+                                for (auto const &entry : std::filesystem::recursive_directory_iterator(path, std::filesystem::directory_options::skip_permission_denied))
                                 {
                                     auto const basename = entry.path().filename().string();
                                     if (std::regex_match(basename, hiddenRegex))

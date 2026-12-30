@@ -16,12 +16,15 @@
 #include <lib/detector/api/include/Result.h>
 #include <lib/decoder/api/include/Result.h>
 
+#include <lib/process/api/include/Element.h>
+
 #include <memory>
 #include <string>
 #include <filesystem>
 #include <vector>
 #include <functional>
 #include <iterator>
+#include <tuple>
 
 namespace utility
 {
@@ -167,6 +170,8 @@ namespace api
         /* Pre-loaded image data as input-element to json
          */
         std::vector<std::string> decodeImageToJson(input::api::InputElement image);
+
+        std::tuple<std::size_t, std::size_t, std::size_t> decodeToJson(std::filesystem::path path, std::function<void(process::api::Element)> handler);
 
         ParameterTypeList supplyParameters() const;
     };

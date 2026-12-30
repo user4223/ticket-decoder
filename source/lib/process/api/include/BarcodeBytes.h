@@ -8,8 +8,19 @@
 
 namespace process::api
 {
-    struct BarcodeBytes
+    class BarcodeBytes
     {
         std::vector<std::uint8_t> bytes;
+
+    public:
+        BarcodeBytes(std::vector<std::uint8_t> &&b)
+            : bytes(std::move(b))
+        {
+        }
+
+        constexpr std::vector<std::uint8_t> const &getBytes() const
+        {
+            return bytes;
+        }
     };
 }
