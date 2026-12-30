@@ -47,7 +47,8 @@ jobs:
           CMAKE_CONFIGURATION_TYPES: "Release"
         run: |
           .\venv\Scripts\activate
-          conan install . --build missing -of .\build\Release\ -s:a="build_type=Release" -s:a="compiler.cppstd=20"
+          # configuration for cmake is required to force libpoppler to have CMAKE_BUILD_TYPE. It looks it's not forwarded properly by conan.
+          conan install . --build missing -of .\build\Release\ -s:a="build_type=Release" -s:a="compiler.cppstd=20" -c="tools.cmake:configure_args=['-DCMAKE_BUILD_TYPE=Release']"
 
       - name: Build
         run: |
