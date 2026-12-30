@@ -91,7 +91,7 @@ class TicketDecoderConan(ConanFile):
       #
       # https://conan.io/center/recipes/brotli
       # Overwrite due to CVE-2026-111497
-      self.requires("brotli/1.1.1", override=True)
+      self.requires("brotli/1.2.1", override=True)
 
    def build_requirements(self):
       # https://conan.io/center/recipes/cmake
