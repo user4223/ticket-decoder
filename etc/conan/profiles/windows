@@ -1,0 +1,8 @@
+
+[settings]
+os=Windows
+arch={{detect_api.detect_arch()}}
+build_type=Release
+
+[conf]
+tools.cmake:configure_args=["-DCMAKE_BUILD_TYPE=Release"]
