@@ -4,6 +4,7 @@
 /.venv
 /venv
 /conan2
+/.conan2
 /uvc
 myeasylog.log
 ticketdecoder.log
