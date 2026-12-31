@@ -61,7 +61,7 @@ jobs:
           .\venv\Scripts\activate
           python cert\install-uic-keys.py
           python cert\install-vdv-certificates.py
-          python images\install-sample-tickets.py
+          # python images\install-sample-tickets.py
 
           build\Release\bin\ticket-decoder-test
 
