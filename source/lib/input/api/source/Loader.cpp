@@ -7,7 +7,7 @@
 #include "lib/infrastructure/include/Logging.h"
 #include "lib/utility/include/FileSystem.h"
 
-#include "lib/process/api/include/ExecutionPipe.h"
+#include "lib/process/api/include/Element.h"
 #include "lib/process/api/include/Convert.h"
 
 #include <regex>
@@ -149,7 +149,7 @@ namespace input::api
         }
     }
 
-    std::future<std::tuple<std::size_t, std::size_t>> Loader::load(std::filesystem::path path, process::api::ExecutionPipe &executionPipe) const
+    std::future<std::tuple<std::size_t, std::size_t>> Loader::load(std::filesystem::path path, process::api::Consumer &consumer) const
     {
         if (!std::filesystem::exists(path))
         {
@@ -170,7 +170,7 @@ namespace input::api
                 }
                 else
                 {
-                    executionPipe.enqueue(std::move(elements));
+                    consumer.enqueue(std::move(elements));
                     promise.set_value(std::make_tuple(1, count));
                 }
             }
@@ -201,7 +201,7 @@ namespace input::api
                                     }
                                     fileCount += 1;
                                     elementCount += elements.size();
-                                    executionPipe.enqueue(std::move(elements));
+                                    consumer.enqueue(std::move(elements));
                                 }
                                 return std::make_tuple(fileCount, elementCount); });
         }

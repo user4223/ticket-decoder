@@ -270,6 +270,8 @@ It is possible to enable/disable parts of the application or the Python module *
   skips creation of experimental classifier detector, most users should disable this as well because it's not useful
 * **with_barcode_decoder=False**  
   skips creation of aztec-code/qr-code decoder and avoids dependency to zxing-cpp, this can be useful when you use the barcode decoder on Python side already (no need to have 2 barcode decoders) or you are working with barcode raw data from other source
+* **with_image_input=False**  
+  skips creation of image (png/jpg) input module but does not avoid dependency to opencv right now
 * **with_pdf_input=False**  
   skips creation of PDF input module and avoids dependency to libpoppler and might be useful when you don't have PDF as a input format
 * **with_signature_verifier=False**  

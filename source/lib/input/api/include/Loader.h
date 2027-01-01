@@ -12,16 +12,13 @@
 #include "lib/infrastructure/include/ContextFwd.h"
 #include "lib/infrastructure/include/Logger.h"
 
+#include "lib/process/api/include/Consumer.h"
+
 #include <filesystem>
 #include <vector>
 #include <functional>
 #include <future>
 #include <tuple>
-
-namespace process::api
-{
-    class ExecutionPipe;
-}
 
 namespace input::api
 {
@@ -51,6 +48,6 @@ namespace input::api
            the second is the no of elements made from it while a file having 2 pages is resulting in 2 elements.
            Load elements are enqueued into given execution pipe instance for futher processing.
          */
-        std::future<std::tuple<std::size_t, std::size_t>> load(std::filesystem::path path, process::api::ExecutionPipe &executionPipe) const;
+        std::future<std::tuple<std::size_t, std::size_t>> load(std::filesystem::path path, process::api::Consumer &consumer) const;
     };
 }

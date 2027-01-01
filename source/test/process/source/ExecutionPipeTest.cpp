@@ -61,12 +61,12 @@ namespace process::api
 
     TEST(ExecutionPipe, minimalAsynchronousChain)
     {
-        auto result = ExecutionPipe(::test::support::getContext(), 1)
-                          .withDecoder(testDecoder)
-                          .withInterpreter(testInterpreter)
-                          .startExecution()
-                          .enqueue(Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{0}}, std::string("test")))
-                          .dequeue();
+        auto pipe = ExecutionPipe(::test::support::getContext(), 1)
+                        .withDecoder(testDecoder)
+                        .withInterpreter(testInterpreter)
+                        .startExecution();
+        pipe.enqueue(Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{0}}, std::string("test")));
+        auto result = pipe.dequeue();
 
         ASSERT_TRUE(result);
         EXPECT_EQ(result->getContent().toString(), "1");
@@ -74,14 +74,14 @@ namespace process::api
 
     TEST(ExecutionPipe, fullAsynchronousChain)
     {
-        auto result = ExecutionPipe(::test::support::getContext(), 1)
-                          .withPreparator(testPreparator)
-                          .withDetector(testDetector)
-                          .withDecoder(testDecoder)
-                          .withInterpreter(testInterpreter)
-                          .startExecution()
-                          .enqueue(Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{0}}, std::string("test")))
-                          .dequeue();
+        auto pipe = ExecutionPipe(::test::support::getContext(), 1)
+                        .withPreparator(testPreparator)
+                        .withDetector(testDetector)
+                        .withDecoder(testDecoder)
+                        .withInterpreter(testInterpreter)
+                        .startExecution();
+        pipe.enqueue(Element(ImageBytes{1, 1, 1, std::vector<std::uint8_t>{0}}, std::string("test")));
+        auto result = pipe.dequeue();
 
         ASSERT_TRUE(result);
         EXPECT_EQ(result->getContent().toString(), "3");

@@ -6,6 +6,7 @@
 #include "lib/infrastructure/include/ContextFwd.h"
 
 #include "Element.h"
+#include "Consumer.h"
 
 #include <optional>
 #include <functional>
@@ -14,8 +15,8 @@
 
 namespace process::api
 {
-    class ExecutionPipe {
-
+    class ExecutionPipe : public Consumer
+    {
         struct Internal;
         std::shared_ptr<Internal> internal;
 
@@ -49,9 +50,9 @@ namespace process::api
          */
         ExecutionPipe &shutdownExecution();
 
-        ExecutionPipe &enqueue(Element &&element);
+        virtual Consumer &enqueue(Element &&element) override;
 
-        ExecutionPipe &enqueue(std::vector<Element> &&element);
+        virtual Consumer &enqueue(std::vector<Element> &&element) override;
 
         std::optional<Element> dequeue(std::chrono::milliseconds timeout = std::chrono::milliseconds(100));
 

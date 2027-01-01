@@ -5,7 +5,9 @@
 
 #include "lib/infrastructure/include/Context.h"
 
+#ifdef WITH_IMAGE_INPUT
 #include "lib/input/detail/image/include/ImageFileReader.h"
+#endif
 #ifdef WITH_PDF_INPUT
 #include "lib/input/detail/pdf/include/PdfFileReader.h"
 #endif
@@ -40,7 +42,9 @@ namespace input::api
 
     Reader::Reader(infrastructure::Context &context, api::LoadOptions options)
         : internal(std::make_shared<Internal>(std::vector<std::shared_ptr<detail::FileReader>>{
+#ifdef WITH_IMAGE_INPUT
               std::shared_ptr<detail::FileReader>(new detail::ImageFileReader(context, std::move(options))),
+#endif
 #ifdef WITH_PDF_INPUT
               std::shared_ptr<detail::FileReader>(new detail::PdfFileReader(context, std::move(options))),
 #endif

@@ -158,7 +158,7 @@ namespace process::api
         return *this;
     }
 
-    ExecutionPipe &ExecutionPipe::enqueue(Element &&element)
+    Consumer &ExecutionPipe::enqueue(Element &&element)
     {
         if (internal->terminated)
         {
@@ -173,7 +173,7 @@ namespace process::api
         return *this;
     }
 
-    ExecutionPipe &ExecutionPipe::enqueue(std::vector<Element> &&elements)
+    Consumer &ExecutionPipe::enqueue(std::vector<Element> &&elements)
     {
         if (internal->terminated)
         {
