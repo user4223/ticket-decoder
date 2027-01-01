@@ -20,6 +20,7 @@ class TicketDecoderConan(ConanFile):
                "with_square_detector": [True, False],
                "with_classifier_detector": [True, False],
                "with_barcode_decoder": [True, False],
+               "with_image_input": [True, False],
                "with_pdf_input": [True, False],
                "with_signature_verifier": [True, False],
                "with_uic_interpreter": [True, False],
@@ -37,6 +38,7 @@ class TicketDecoderConan(ConanFile):
                "with_square_detector": True,
                "with_classifier_detector": True,
                "with_barcode_decoder": True,
+               "with_image_input": True,
                "with_pdf_input": True,
                "with_signature_verifier": True,
                "with_uic_interpreter": True,
@@ -91,7 +93,7 @@ class TicketDecoderConan(ConanFile):
       #
       # https://conan.io/center/recipes/brotli
       # Overwrite due to CVE-2026-111497
-      self.requires("brotli/1.1.1", override=True)
+      self.requires("brotli/1.2.1", override=True)
 
    def build_requirements(self):
       # https://conan.io/center/recipes/cmake
@@ -124,6 +126,9 @@ class TicketDecoderConan(ConanFile):
       if self.options.with_barcode_decoder:
          TicketDecoderConan.add_config_switch(toolchain, "WITH_BARCODE_DECODER")
 
+      if self.options.with_image_input:
+         TicketDecoderConan.add_config_switch(toolchain, "WITH_IMAGE_INPUT")
+      
       if self.options.with_pdf_input:
          TicketDecoderConan.add_config_switch(toolchain, "WITH_PDF_INPUT")
 
@@ -149,6 +154,7 @@ class TicketDecoderConan(ConanFile):
       self.output.highlight("with_square_detector: " + str(self.options.with_square_detector))
       self.output.highlight("with_classifier_detector: " + str(self.options.with_classifier_detector))
       self.output.highlight("with_barcode_decoder: " + str(self.options.with_barcode_decoder))
+      self.output.highlight("with_image_input: " + str(self.options.with_image_input))
       self.output.highlight("with_pdf_input: " + str(self.options.with_pdf_input))
       self.output.highlight("with_signature_verifier: " + str(self.options.with_signature_verifier))
       self.output.highlight("with_uic_interpreter: " + str(self.options.with_uic_interpreter))

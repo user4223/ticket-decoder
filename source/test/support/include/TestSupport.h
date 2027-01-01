@@ -25,6 +25,8 @@ namespace test::support
 
   TestSupport &get();
 
+  infrastructure::Context &getContext();
+
   class TestSupport
   {
     std::filesystem::path const executableFolderPath;

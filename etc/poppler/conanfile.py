@@ -33,6 +33,7 @@ class PopplerCppConan(ConanFile):
         "with_square_detector": None,
         "with_classifier_detector": None,
         "with_barcode_decoder": None,
+        "with_image_input": None,
         "with_pdf_input": None,
         "with_signature_verifier": None,
         "with_uic_interpreter": None,
@@ -76,6 +77,7 @@ class PopplerCppConan(ConanFile):
         self.options.rm_safe("with_square_detector")
         self.options.rm_safe("with_classifier_detector")
         self.options.rm_safe("with_barcode_decoder")
+        self.options.rm_safe("with_image_input")
         self.options.rm_safe("with_pdf_input")
         self.options.rm_safe("with_signature_verifier")
         self.options.rm_safe("with_uic_interpreter")

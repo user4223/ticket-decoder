@@ -5,45 +5,49 @@
 
 #include "LoadOptions.h"
 #include "LoadResult.h"
+#include "Reader.h"
 
 #include "lib/input/api/include/InputElement.h"
 
 #include "lib/infrastructure/include/ContextFwd.h"
 #include "lib/infrastructure/include/Logger.h"
 
+#include "lib/process/api/include/Consumer.h"
+
 #include <filesystem>
 #include <vector>
-#include <map>
 #include <functional>
 #include <future>
-
-namespace input::detail
-{
-    class Reader;
-};
+#include <tuple>
 
 namespace input::api
 {
     class Loader
     {
-    public:
-        using ReaderMap = std::map<std::string, std::shared_ptr<detail::Reader>>;
-
     private:
         infrastructure::Logger logger;
-        ReaderMap const readers;
+        Reader reader;
 
     public:
-        Loader(infrastructure::Context &context, std::vector<std::shared_ptr<detail::Reader>> readers);
-
-        Loader(infrastructure::Context &context, LoadOptions options = {});
+        Loader(infrastructure::Context &context, LoadOptions options = LoadOptions::DEFAULT);
+        Loader(Loader const &) = delete;
+        Loader(Loader &&) = default;
+        Loader &operator=(Loader const &) = delete;
+        Loader &operator=(Loader &&) = default;
 
         LoadResult load(std::filesystem::path path) const;
 
-        size_t load(std::filesystem::path path, std::function<bool(InputElement &&)> handler) const;
+        std::size_t load(std::filesystem::path path, std::function<bool(InputElement &&)> handler) const;
 
         LoadResult loadAsync(std::filesystem::path path) const;
 
-        std::future<size_t> loadAsync(std::filesystem::path path, std::function<bool(InputElement &&)> handler) const;
+        std::future<std::size_t> loadAsync(std::filesystem::path path, std::function<bool(InputElement &&)> handler) const;
+
+        /* Loads all files from given path (single file or directory recursively) able to be processed and
+           returns a future delivering 2 counter values. The first is the count of files detected to be compatible and enqueued,
+           the second is the no of elements made from it while a file having 2 pages is resulting in 2 elements.
+           Load elements are enqueued into given execution pipe instance for futher processing.
+         */
+        std::future<std::tuple<std::size_t, std::size_t>> load(std::filesystem::path path, process::api::Consumer &consumer) const;
     };
 }

@@ -5,6 +5,7 @@
 #include <gmock/gmock.h>
 
 #include "lib/input/api/include/Loader.h"
+#include "lib/process/api/include/ExecutionPipe.h"
 
 #include "test/support/include/TestSupport.h"
 
@@ -17,8 +18,7 @@ namespace input::api
 
     Loader createLoader()
     {
-        auto &testSupport = ::test::support::get();
-        return Loader(testSupport.getContext(), api::LoadOptions{});
+        return Loader(::test::support::getContext());
     }
 
 #ifdef WITH_PDF_INPUT
@@ -48,7 +48,8 @@ namespace input::api
 
     TEST(Loader, asyncDirectory)
     {
-        auto elements = createLoader().loadAsync(ioEtc());
+        auto loader = createLoader();
+        auto elements = loader.loadAsync(ioEtc());
         while (elements.inProgress())
         {
             std::this_thread::yield();
@@ -64,9 +65,10 @@ namespace input::api
 
     TEST(Loader, asyncDirectoryWithHandler)
     {
+        auto loader = createLoader();
         auto result = std::vector<InputElement>{};
-        auto future = createLoader().loadAsync(ioEtc(), [&result](auto &&element)
-                                               {
+        auto future = loader.loadAsync(ioEtc(), [&result](auto &&element)
+                                       {
                                             result.emplace_back(std::move(element));
                                             return true; });
         EXPECT_EQ(expectedItems, future.get());
@@ -80,9 +82,10 @@ namespace input::api
 
     TEST(Loader, asyncDirectoryTerminatesEarlier)
     {
+        auto loader = createLoader();
         auto result = std::vector<InputElement>{};
-        auto future = createLoader().loadAsync(ioEtc(), [&result](auto &&element)
-                                               {
+        auto future = loader.loadAsync(ioEtc(), [&result](auto &&element)
+                                       {
                                             result.emplace_back(std::move(element));
                                             return false; });
         EXPECT_EQ(1, future.get());
@@ -146,6 +149,35 @@ namespace input::api
 
         EXPECT_EQ("two-page.pdf[1]", std::filesystem::path(elements.get(1).getAnnotation()).filename().string());
         EXPECT_EQ(150, elements.get(1).getImage().at<std::uint8_t>(100, 100)); // 2nd page -> green
+    }
+
+    TEST(Loader, loadExecutionPipe)
+    {
+        auto loader = createLoader();
+        auto executionPipe = process::api::ExecutionPipe(::test::support::getContext(), 0, std::chrono::milliseconds(50));
+        auto [fileCount, elementCount] = loader.load(ioEtc(), executionPipe).get();
+
+#ifdef WITH_PDF_INPUT
+        ASSERT_EQ(4, fileCount);
+        ASSERT_EQ(5, elementCount);
+#else
+        ASSERT_EQ(2, fileCount);
+        ASSERT_EQ(2, elementCount);
+#endif
+
+        auto elements = std::vector<process::api::Element>();
+        while (true)
+        {
+            if (elements.size() >= expectedItems)
+            {
+                break;
+            }
+            auto element = executionPipe.dequeue(std::chrono::milliseconds(50));
+            if (element)
+            {
+                elements.emplace_back(std::move(*element));
+            }
+        }
     }
 
     TEST(LoadResult, empty)

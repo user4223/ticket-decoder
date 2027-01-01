@@ -11,7 +11,6 @@ namespace input::api
     {
         unsigned int dpi = 300;
         std::vector<unsigned int> pageIndexes = {};
-        bool grayscale = true;
 
         static LoadOptions const DEFAULT;
     };

@@ -9,6 +9,11 @@
 #include <filesystem>
 #include <optional>
 
+namespace process::api
+{
+    class Element;
+}
+
 namespace input::api
 {
     class InputElement
@@ -39,6 +44,7 @@ namespace input::api
         static InputElement fromFile(std::filesystem::path path, cv::Mat &&image);
         static InputElement fromFile(std::filesystem::path path, int index, cv::Mat &&image);
         static InputElement fromCamera(cv::Mat &&image);
+        static std::vector<InputElement> fromElements(std::vector<process::api::Element> &&elements);
 
         InputElement(InputElement const &) = default;
         InputElement(InputElement &&) = default;

@@ -3,19 +3,17 @@
 
 #pragma once
 
-#include "lib/input/detail/api/include/Reader.h"
+#include "lib/input/detail/api/include/FileReader.h"
 
 #include "lib/infrastructure/include/ContextFwd.h"
 #include "lib/infrastructure/include/Logger.h"
-
-#include <opencv2/core.hpp>
 
 #include <filesystem>
 
 namespace input::detail
 {
 
-  class PdfReader : public Reader
+  class PdfFileReader : public FileReader
   {
     infrastructure::Logger logger;
     struct Internal;
@@ -23,11 +21,11 @@ namespace input::detail
     std::shared_ptr<Internal> internal; // shared to make forward decl type possible
 
   public:
-    PdfReader(infrastructure::Context &context, api::LoadOptions options);
+    PdfFileReader(infrastructure::Context &context, api::LoadOptions options = api::LoadOptions::DEFAULT);
 
     std::vector<std::string> supportedExtensions() const override;
 
-    ReadResult read(std::filesystem::path path) const override;
+    std::vector<process::api::Element> readFile(std::filesystem::path path) const override;
 
     static std::vector<unsigned int> selectedPages(std::vector<unsigned int> const &pageIndexes, unsigned int pageCount);
   };

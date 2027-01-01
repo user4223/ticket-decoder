@@ -25,6 +25,11 @@ namespace test::support
     return *instance;
   }
 
+  infrastructure::Context &getContext()
+  {
+    return get().getContext();
+  }
+
   TestSupport::TestSupport(int argc, char **argv)
       : TestSupport(std::filesystem::current_path().append(argv[0]).parent_path())
   {

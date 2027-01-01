@@ -15,6 +15,7 @@ ${WORKSPACE_ROOT}/etc/conan-install.sh ${BUILD_TYPE} \
     -o:a="&:with_square_detector=False" \
     -o:a="&:with_classifier_detector=False" \
     -o:a="&:with_barcode_decoder=True" \
+    -o:a="&:with_image_input=True" \
     -o:a="&:with_pdf_input=True" \
     -o:a="&:with_signature_verifier=True" \
     -o:a="&:with_uic_interpreter=True" \

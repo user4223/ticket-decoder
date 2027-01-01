@@ -3,59 +3,24 @@
 
 #include "../include/Loader.h"
 
-#include "lib/input/detail/api/include/Reader.h"
-
 #include "lib/infrastructure/include/Context.h"
 #include "lib/infrastructure/include/Logging.h"
 #include "lib/utility/include/FileSystem.h"
 
+#include "lib/process/api/include/Element.h"
+#include "lib/process/api/include/Convert.h"
+
 #include <regex>
 #include <ostream>
 #include <numeric>
-#include <ranges>
+#include <vector>
+#include <future>
 
 namespace input::api
 {
-    std::vector<InputElement> createInputElement(detail::Reader const &reader, std::filesystem::path path)
+    std::size_t loadFile(Reader const &reader, std::filesystem::path path, std::function<bool(InputElement &&)> consumer)
     {
-        auto elements = std::vector<InputElement>{};
-        auto result = reader.read(path);
-        if (!result.isMultiPart())
-        {
-            elements.emplace_back(InputElement::fromFile(path, std::move(result.consumeImage())));
-            return elements;
-        }
-
-        auto images = result.consumeImages();
-        auto index = 0;
-        std::for_each(std::begin(images), std::end(images), [&path, &elements, &index](auto &&image)
-                      { elements.emplace_back(InputElement::fromFile(path, index++, std::move(image))); });
-        return elements;
-    }
-
-    Loader::ReaderMap createExtensionReaderMap(std::vector<std::shared_ptr<detail::Reader>> readers)
-    {
-        auto map = std::map<std::string, std::shared_ptr<detail::Reader>>{};
-        std::for_each(std::begin(readers), std::end(readers), [&](auto reader)
-                      { 
-                        auto const extensions = reader->supportedExtensions(); 
-                        std::for_each(std::begin(extensions), std::end(extensions), [&](auto extension)
-                        {  map.emplace(extension, reader); }); });
-        return map;
-    }
-
-    size_t loadFile(Loader::ReaderMap const &readers, std::filesystem::path path, std::function<bool(InputElement &&)> consumer)
-    {
-        if (!std::filesystem::is_regular_file(path))
-        {
-            return 0;
-        }
-        auto reader = readers.find(utility::normalizeExtension(path));
-        if (reader == std::end(readers))
-        {
-            return 0;
-        }
-        auto elements = createInputElement(*(reader->second), path);
+        auto elements = InputElement::fromElements(reader.readFile(path));
         auto count = 0;
         auto resume = std::accumulate(std::begin(elements), std::end(elements), true, [&](auto resume, auto &&element)
                                       {
@@ -65,12 +30,11 @@ namespace input::api
                                         }
                                         auto result = consumer(std::move(element));
                                         count += 1;
-                                        return result;
-                                    });
+                                        return result; });
         return count;
     }
 
-    size_t loadDirectory(Loader::ReaderMap const &readers, std::filesystem::path path, std::function<bool(InputElement &&)> consumer)
+    std::size_t loadDirectory(Reader const &reader, std::filesystem::path path, std::function<bool(InputElement &&)> consumer)
     {
         if (!std::filesystem::is_directory(path))
         {
@@ -86,7 +50,7 @@ namespace input::api
             {
                 continue;
             }
-            counter += loadFile(readers, entry.path(), [&](auto &&element)
+            counter += loadFile(reader, entry.path(), [&](auto &&element)
                                 { return resume = consumer(std::move(element)); });
             if (!resume)
             {
@@ -96,13 +60,9 @@ namespace input::api
         return counter;
     }
 
-    Loader::Loader(infrastructure::Context &context, std::vector<std::shared_ptr<detail::Reader>> r)
-        : logger(CREATE_LOGGER(context.getLoggerFactory())), readers(createExtensionReaderMap(std::move(r)))
-    {
-    }
-
     Loader::Loader(infrastructure::Context &context, LoadOptions options)
-        : Loader(context, detail::Reader::createAll(context, options))
+        : logger(CREATE_LOGGER(context.getLoggerFactory())),
+          reader(context, options)
     {
     }
 
@@ -116,7 +76,7 @@ namespace input::api
         return LoadResult(std::move(result));
     }
 
-    size_t Loader::load(std::filesystem::path path, std::function<bool(InputElement &&)> handler) const
+    std::size_t Loader::load(std::filesystem::path path, std::function<bool(InputElement &&)> handler) const
     {
         if (!std::filesystem::exists(path))
         {
@@ -126,12 +86,12 @@ namespace input::api
         auto count = 0;
         if (std::filesystem::is_regular_file(path))
         {
-            count = loadFile(readers, path, handler);
+            count = loadFile(reader, path, handler);
             LOG_DEBUG(logger) << "Loaded " << count << " image(s) from file synchronously: " << path;
         }
         else
         {
-            count = loadDirectory(readers, path, handler);
+            count = loadDirectory(reader, path, handler);
             LOG_INFO(logger) << "Loaded " << count << " image(s) from directory synchronously: " << path;
         }
         return count;
@@ -143,73 +103,107 @@ namespace input::api
         {
             throw std::runtime_error(std::string("Path to load input elements from does not exist: ") + path.string());
         }
+
         if (std::filesystem::is_regular_file(path))
         {
-            return LoadResult([logger = this->logger, readers = this->readers, path](auto consumer)
+            return LoadResult([&, path](auto consumer)
                               {
-                                  auto const count = loadFile(readers, path, [consumer](auto &&element)
+                                  auto const count = loadFile(reader, path, [consumer](auto &&element)
                                                     {   return consumer(std::move(element)); });
 
                                   LOG_DEBUG(logger) << "Loaded " << count << " image(s) from file asynchronously: " << path; });
         }
         else
         {
-            return LoadResult([logger = this->logger, readers = this->readers, path](auto consumer)
+            return LoadResult([&, path](auto consumer)
                               {
-                                  auto const count = loadDirectory(readers, path, [consumer](auto &&element)
+                                  auto const count = loadDirectory(reader, path, [consumer](auto &&element)
                                                      {  return consumer(std::move(element)); });
 
                                   LOG_INFO(logger) << "Loaded " << count << " image(s) from directory asynchronously: " << path; });
         }
     }
 
-    std::future<size_t> Loader::loadAsync(std::filesystem::path path, std::function<bool(InputElement &&)> handler) const
+    std::future<std::size_t> Loader::loadAsync(std::filesystem::path path, std::function<bool(InputElement &&)> handler) const
     {
+        if (!std::filesystem::exists(path))
+        {
+            throw std::runtime_error(std::string("Path to load input elements from does not exist: ") + path.string());
+        }
+
         if (std::filesystem::is_regular_file(path))
         {
-            return std::async(std::launch::async, [logger = this->logger, readers = this->readers, path, handler]()
+            return std::async(std::launch::async, [&, path, handler]()
                               {
-                                auto const count = loadFile(readers, path, handler);
+                                auto const count = loadFile(reader, path, handler);
                                 LOG_DEBUG(logger) << "Loaded " << count << " image(s) from file asynchronously: " << path;
                                 return count; });
         }
         else
         {
-            return std::async(std::launch::async, [logger = this->logger, readers = this->readers, path, handler]()
+            return std::async(std::launch::async, [&, path, handler]()
                               {
-                                auto const count = loadDirectory(readers, path, handler);
+                                auto const count = loadDirectory(reader, path, handler);
                                 LOG_INFO(logger) << "Loaded " << count << " image(s) from directory asynchronously: " << path;
                                 return count; });
         }
     }
 
-    /* Deprecated: Use Loader.load() instead of low-level scan and direct image read access
-     */
-    std::vector<std::filesystem::path> scan(std::filesystem::path directory, std::vector<std::string> extensions)
+    std::future<std::tuple<std::size_t, std::size_t>> Loader::load(std::filesystem::path path, process::api::Consumer &consumer) const
     {
-        if (!std::filesystem::exists(directory) || !std::filesystem::is_directory(directory))
+        if (!std::filesystem::exists(path))
         {
-            if (std::filesystem::is_regular_file(directory))
-            {
-                return {directory};
-            }
-            return {};
+            throw std::runtime_error(std::string("Path to load input elements from does not exist: ") + path.string());
         }
 
-        auto result = std::vector<std::filesystem::path>{};
-        auto joinedExtensions = std::stringstream();
-        std::copy(extensions.begin(), extensions.end(), std::ostream_iterator<std::string>(joinedExtensions, "|"));
-        auto const extensionRegex = std::regex("[.](" + joinedExtensions.str() + ")", std::regex_constants::icase);
-        auto const hiddenRegex = std::regex("[.].*", std::regex_constants::icase);
-        for (auto const &entry : std::filesystem::recursive_directory_iterator(directory))
+        if (std::filesystem::is_regular_file(path))
         {
-            auto const extension = entry.path().extension().string();
-            auto const basename = entry.path().filename().string();
-            if (std::regex_match(extension, extensionRegex) && !std::regex_match(basename, hiddenRegex))
+            auto promise = std::promise<std::tuple<std::size_t, std::size_t>>();
+            auto future = promise.get_future();
+            try
             {
-                result.push_back(entry.path());
+                auto elements = reader.readFile(path);
+                auto const count = elements.size();
+                if (count == 0)
+                {
+                    promise.set_value(std::make_tuple(0, count));
+                }
+                else
+                {
+                    consumer.enqueue(std::move(elements));
+                    promise.set_value(std::make_tuple(1, count));
+                }
             }
+            catch (std::exception const &e)
+            {
+                promise.set_exception(std::make_exception_ptr(e));
+            }
+            return future;
         }
-        return result;
+        else
+        {
+            return std::async(std::launch::async, [&, path]()
+                              {
+                                auto const hiddenRegex = std::regex("[.].*");
+                                auto fileCount = std::size_t(0);
+                                auto elementCount = std::size_t(0);
+                                for (auto const &entry : std::filesystem::recursive_directory_iterator(path, std::filesystem::directory_options::skip_permission_denied))
+                                {
+                                    auto const basename = entry.path().filename().string();
+                                    if (std::regex_match(basename, hiddenRegex))
+                                    {
+                                        continue;
+                                    }
+                                    auto elements = reader.readFile(entry.path());
+                                    if (elements.empty())
+                                    {
+                                        continue;
+                                    }
+                                    fileCount += 1;
+                                    elementCount += elements.size();
+                                    consumer.enqueue(std::move(elements));
+                                }
+                                return std::make_tuple(fileCount, elementCount); });
+        }
     }
 }

@@ -1,0 +1,5 @@
+
+[settings]
+compiler=msvc
+compiler.cppstd=20
+compiler.version=195

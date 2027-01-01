@@ -12,5 +12,14 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     opencv::opencv_core_alias
     easyloggingpp::easyloggingpp
     ticket-decoder-utility
+    ticket-decoder-process-api
     ticket-decoder-input-camera
     ticket-decoder-input-detail-api)
+
+IF (WITH_IMAGE_INPUT)
+    target_link_libraries(${PROJECT_NAME} PRIVATE ticket-decoder-input-detail-image)
+ENDIF()
+
+IF (WITH_PDF_INPUT)
+    target_link_libraries(${PROJECT_NAME} PRIVATE ticket-decoder-input-detail-pdf)
+ENDIF()

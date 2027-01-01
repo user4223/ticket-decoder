@@ -6,13 +6,11 @@
 
 #include "lib/input/api/include/Loader.h"
 #include "lib/output/api/include/SinkManager.h"
-#include "lib/input/detail/api/include/Reader.h"
 #include "lib/output/detail/api/include/Writer.h"
 
 #include "test/support/include/TestSupport.h"
 
 using namespace input::api;
-using namespace input::detail;
 using namespace output::api;
 
 std::filesystem::path getSourcePath()
@@ -29,7 +27,7 @@ auto const expectedItems = 2;
 class IoFixture
 {
     ::test::support::TestSupport &testSupport = ::test::support::get();
-    Loader loader = Loader(testSupport.getContext(), Reader::createAll(testSupport.getContext(), LoadOptions{}));
+    Loader loader = Loader(testSupport.getContext());
     std::filesystem::path const currentPath;
     output::api::SinkManager sinkManager;
 

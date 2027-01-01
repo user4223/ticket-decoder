@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: (C) 2022 user4223 and (other) contributors to ticket-decoder <https://github.com/user4223/ticket-decoder>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "../include/PdfReader.h"
+#include "../include/PdfFileReader.h"
 
 #include "lib/infrastructure/include/Context.h"
 #include "lib/infrastructure/include/Logging.h"
+
+#include "lib/process/api/include/Convert.h"
 
 #include <numeric>
 
@@ -23,7 +25,7 @@ namespace input::detail
         return;
     }
 
-    struct PdfReader::Internal
+    struct PdfFileReader::Internal
     {
         poppler::page_renderer renderer;
         api::LoadOptions options;
@@ -37,25 +39,22 @@ namespace input::detail
             renderer.set_render_hint(poppler::page_renderer::text_antialiasing, false);
             renderer.set_render_hint(poppler::page_renderer::text_hinting, false);
             // renderer.set_line_mode(poppler::page_renderer::line_shape);
-            if (options.grayscale)
-            {
-                renderer.set_image_format(poppler::image::format_gray8);
-            }
+            renderer.set_image_format(poppler::image::format_gray8);
         }
     };
 
-    PdfReader::PdfReader(infrastructure::Context &context, api::LoadOptions o)
+    PdfFileReader::PdfFileReader(infrastructure::Context &context, api::LoadOptions o)
         : logger(CREATE_LOGGER(context.getLoggerFactory())),
           internal(std::make_shared<Internal>(std::move(o)))
     {
     }
 
-    std::vector<std::string> PdfReader::supportedExtensions() const
+    std::vector<std::string> PdfFileReader::supportedExtensions() const
     {
         return {".pdf"};
     }
 
-    std::vector<unsigned int> PdfReader::selectedPages(std::vector<unsigned int> const &pageIndexes, unsigned int pageCount)
+    std::vector<unsigned int> PdfFileReader::selectedPages(std::vector<unsigned int> const &pageIndexes, unsigned int pageCount)
     {
         if (pageCount == 0)
         {
@@ -75,9 +74,9 @@ namespace input::detail
         return pages;
     }
 
-    ReadResult PdfReader::read(std::filesystem::path path) const
+    std::vector<process::api::Element> PdfFileReader::readFile(std::filesystem::path path) const
     {
-        Reader::validate(path, supportedExtensions());
+        FileReader::validate(path, supportedExtensions());
         LOG_DEBUG(logger) << "Reading input: " << path;
 
         auto const document = std::unique_ptr<poppler::document const>(poppler::document::load_from_file(path.string()));
@@ -86,10 +85,10 @@ namespace input::detail
             throw std::runtime_error("Failed to load PDF document: " + path.string());
         }
         auto const pages = selectedPages(internal->options.pageIndexes, document->pages());
-        return ReadResult(std::accumulate(pages.cbegin(), pages.cend(), std::vector<cv::Mat>{},
-                                          [internal = this->internal, &document, &path](auto &&result, auto index)
-                                          {
-            if (index >= document->pages()) 
+        return std::accumulate(std::cbegin(pages), std::cend(pages), std::vector<process::api::Element>{},
+                               [internal = this->internal, &document, &path](auto &&result, auto index)
+                               {
+            if (index >= document->pages())
             {
                 return std::move(result);
             }
@@ -100,25 +99,17 @@ namespace input::detail
             }
             auto const dpi = internal->options.dpi;
             auto image = internal->renderer.render_page(page.get(), dpi, dpi);
-            auto clone = cv::Mat{};
             auto const format = image.format();
-            if (format == poppler::image::format_rgb24)
-            {
-                cv::Mat(image.height(), image.width(), CV_8UC3, image.data(), image.bytes_per_row()).copyTo(clone);
-            }
-            else if (format == poppler::image::format_argb32)
-            {
-                cv::Mat(image.height(), image.width(), CV_8UC4, image.data(), image.bytes_per_row()).copyTo(clone);
-            }
-            else if (format == poppler::image::format_gray8 || format == poppler::image::format_mono)
-            {
-                cv::Mat(image.height(), image.width(), CV_8UC1, image.data(), image.bytes_per_row()).copyTo(clone);
-            }
-            else
+            if (format != poppler::image::format_gray8)
             {
                 throw std::runtime_error("Unsupported pdf render result format detected: " + std::to_string(image.format()));
             }
-            result.emplace_back(std::move(clone));
-            return std::move(result); }));
+
+            result.emplace_back(process::api::Element(
+                process::api::fromOpenvCv(cv::Mat(image.height(), image.width(), CV_8UC1, image.data(), image.bytes_per_row())),
+                path,
+                index));
+
+            return std::move(result); });
     }
 }

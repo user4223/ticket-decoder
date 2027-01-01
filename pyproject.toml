@@ -82,6 +82,7 @@ options-all = [
     "&:with_square_detector=False",
     "&:with_classifier_detector=False",
     "&:with_barcode_decoder=True",
+    "&:with_image_input=True",
     "&:with_pdf_input=True",
     "&:with_signature_verifier=True",
     "&:with_uic_interpreter=True",

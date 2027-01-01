@@ -24,6 +24,9 @@
 #include "lib/interpreter/api/include/SignatureVerifier.h"
 #include "lib/interpreter/api/include/CertificateProvider.h"
 
+#include "lib/process/api/include/ExecutionPipe.h"
+#include "lib/process/api/include/Convert.h"
+
 namespace api
 {
     class DecoderFacadeBuilder::Options
@@ -268,6 +271,7 @@ namespace api
     public:
         infrastructure::Logger logger;
         infrastructure::DebugController &debugController;
+        process::api::ExecutionPipe executionPipe;
         input::api::Loader const loader;
         dip::PreProcessor preProcessor;
         std::map<detector::api::DetectorType, std::shared_ptr<detector::api::Detector>> const detectors;
@@ -281,6 +285,7 @@ namespace api
             : options(std::move(o)),
               logger(CREATE_LOGGER(context.getLoggerFactory())),
               debugController(context.getDebugController()),
+              executionPipe(context),
               loader(context, options->getLoadOptions()),
               preProcessor(dip::PreProcessor::create(
                   context,
@@ -302,6 +307,21 @@ namespace api
                   *signatureChecker,
                   *certificateProvider))
         {
+            executionPipe
+                .withPreparator(process::api::ExecutionPipe::DISABLED_PREPARATOR)
+                .withDetector(process::api::ExecutionPipe::DISABLED_DETECTOR)
+                .withDecoder([this](auto const &image)
+                             {
+                                auto result = decoder->decode(0, cv::Rect(0, 0, image.columns, image.lines), process::api::toOpenCv(image));
+                                return result.isDecoded()
+                                    ? std::make_optional(process::api::BarcodeBytes(std::move(result.payload)))
+                                    : std::nullopt; })
+                .withInterpreter([this](auto const &barcode)
+                                 {
+                    auto result = interpreter->interpret(barcode.getBytes(), "");
+                    return result.has_value()
+                        ? std::make_optional(process::api::Content(std::move(*result)))
+                        : std::nullopt; });
         }
 
         DecoderFacadeBuilder::Options const &getOptions() const { return *options; }
@@ -418,17 +438,8 @@ namespace api
 
     std::vector<detector::api::DetectorType> DecoderFacade::getSupportetDetectorTypes() const
     {
-        // std::views not fully supported in clang15, so we use the default way. on upgrade to clang16/17..., switch over to views
-        //
-        // #if _LIBCPP_STD_VER >= 20
-        // auto keys = std::views::keys(internal->detectors);
-        // return {keys.begin(), keys.end()};
-        // #else
-        auto result = std::vector<detector::api::DetectorType>{};
-        std::for_each(std::begin(internal->detectors), std::end(internal->detectors), [&](auto const &detector)
-                      { result.push_back(detector.second->getType()); });
-        return result;
-        // #endif
+        auto keys = std::views::keys(internal->detectors);
+        return {keys.begin(), keys.end()};
     }
 
     std::string DecoderFacade::setDetectorType(detector::api::DetectorType type)
@@ -508,6 +519,38 @@ namespace api
         decodeImage<decoder::api::Result>(std::move(inputElement), std::nullopt, [&](auto &&decoderResult, auto origin)
                                           { result.emplace_back(interpretRawBytes(std::move(decoderResult.payload), origin)); });
         return result;
+    }
+
+    std::tuple<std::size_t, std::size_t, std::size_t> DecoderFacade::decodeToJson(std::filesystem::path path, std::function<void(process::api::Element)> handler)
+    {
+        auto loadFuture = internal->loader.load(path, internal->executionPipe);
+        auto decoded = std::size_t(0);
+        while (loadFuture.wait_for(std::chrono::milliseconds(50)) == std::future_status::timeout)
+        {
+            auto element = internal->executionPipe.dequeue(std::chrono::milliseconds(50));
+            if (element)
+            {
+                if (element->hasContent())
+                {
+                    decoded++;
+                    handler(std::move(*element));
+                }
+            }
+        }
+        while (!internal->executionPipe.empty())
+        {
+            auto element = internal->executionPipe.dequeue();
+            if (element)
+            {
+                if (element->hasContent())
+                {
+                    decoded++;
+                    handler(std::move(*element));
+                }
+            }
+        }
+        auto const [files, elements] = loadFuture.get();
+        return std::make_tuple(files, elements, decoded);
     }
 
     DecoderFacade::ParameterTypeList DecoderFacade::supplyParameters() const

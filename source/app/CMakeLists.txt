@@ -30,4 +30,12 @@ IF (WITH_TICKET_DECODER)
     easyloggingpp::easyloggingpp
     ticket-decoder-api
     ticket-decoder-output-api)
+
+  add_executable("ticket-decoder2" "source/decoder2.cpp" ${PROJECT_INCLUDES})
+  target_include_directories("ticket-decoder2" PRIVATE)
+  target_link_libraries("ticket-decoder2" PRIVATE
+    tclap::tclap
+    opencv::opencv_core_alias
+    easyloggingpp::easyloggingpp
+    ticket-decoder-api)
 ENDIF()
